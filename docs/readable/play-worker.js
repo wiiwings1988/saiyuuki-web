@@ -7,7 +7,7 @@ import { readPartyState, setDialogueDecoder } from "./game-state.js";
 import { Bands, NO_BAND } from "./band.js";
 import { buildId, NetImports, NO_NET } from "./net.js";
 import { LearnImports, NO_LEARN, NO_SDL, NO_VU, VuImports } from "./learn.js";
-import { dataLoad, dataSave, discOf, openStored, store } from "./readers.js";
+import { dataLoad, dataSave, discOf, openStored, store } from "./readers.js?v=game-view-4";
 import { Native } from "./native.js";
 import { Sdl } from "./sdl.js";
 import { memoryImport, Wasi } from "./wasi.js";
@@ -110,7 +110,7 @@ onmessage = async ({ data }) => {
         return;
     }
     retryPersistence = null;
-	const { wasm, args, env = {}, test = false, useStore = false, failSaves = true, control, audio, present, net: netBuffer, out = false, seed, persistData = true, dataPaths = null, stateBridge = false, localePatchUrl = null } = data;
+	const { wasm, args, env = {}, test = false, useStore = false, failSaves = true, control, audio, present, net: netBuffer, out = false, seed, persistData = true, dataPaths = null, dataDirectory = "data", stateBridge = false, localePatchUrl = null } = data;
 	let wasi = null;
 	let disc = null;
 	const ring = [];
@@ -125,7 +125,7 @@ onmessage = async ({ data }) => {
 		try {
             const currentFiles = wasi.files(wasi.data);
             const permitted = (path) => dataPaths === null || dataPaths.includes(path);
-            await dataSave(new Map([...currentFiles].filter(([path]) => permitted(path))), stored.filter(([path]) => permitted(path)));
+            await dataSave(new Map([...currentFiles].filter(([path]) => permitted(path))), stored.filter(([path]) => permitted(path)), dataDirectory);
             const cards = [...wasi.files(wasi.data)].filter(([name, bytes]) => permitted(name) && name.endsWith(".mcd") && bytes.length === 131072).length;
             retryPersistence = null;
             postMessage({ persistence: { state: "saved", cards } });
@@ -225,7 +225,7 @@ onmessage = async ({ data }) => {
 		if (seed) wasi.seed(seed);
 		if (persistData && (!test || useStore) && !out && typeof navigator.storage?.getDirectory === "function") {
 			try {
-				stored = await dataLoad();
+				stored = await dataLoad(dataDirectory);
 				wasi.seed(stored);
                 postMessage({ persistence: { state: "ready" } });
 			} catch (e) {

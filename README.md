@@ -30,3 +30,7 @@ GitHub Pages 使用 `main` 分支 `/docs`，站点目录内的 Service Worker �
 网页源码即 `docs/readable` 下的 JS/HTML/CSS。游戏入口和生成代码位于 `source/game`。
 按 NOTICE 中固定的上游版本取得 ps-recomp，配置 `PS_RECOMP_ROOT` 与 `ODIN_EXECUTABLE`，运行 `scripts/build-core.sh` 重建 Wasm。
 不需重建 Wasm即可部署已经生成的静态站点。
+
+### 本地多人存档
+
+首次打开自动创建本地玩家，无需输入 Key。设置中可新增、改名或切换玩家；切换前须在游戏内存档，再保存记忆卡并退出。每位玩家独立拥有两张记忆卡，玩家 1 沿用旧版本存档。身份与存档只保存在当前浏览器，清除网站数据会丢失；换设备请导出并导入记忆卡。此功能不是云账号，同一设备多人共用需要手动切换玩家。

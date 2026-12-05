@@ -1,3 +1,6 @@
+import { dataDirectory } from "./readers.js?v=game-view-4";
+let directory="data";
+export function setCardDirectory(value){directory=value;}
 // Raw PlayStation memory cards. No cloud service or game-resource upload.
 export const CARD_NAMES = ['saiyuuki-jp-rev1-slot1.mcd', 'saiyuuki-jp-rev1-slot2.mcd'];
 export const CARD_LOCK = 'saiyuuki-jp-rev1-memory-cards';
@@ -16,7 +19,7 @@ export async function acquireCardLock(locks = navigator.locks) {
  });
 }
 async function dataDir() {
- return (await navigator.storage.getDirectory()).getDirectoryHandle('data',{create:true});
+ return dataDirectory(directory);
 }
 function cardName(slot) {
  if (slot !== 1 && slot !== 2) throw new Error('记忆卡插槽必须为 1 或 2。');

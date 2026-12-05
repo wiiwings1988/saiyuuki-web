@@ -3,8 +3,8 @@
 <head>
 <meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <title>西游记 · Web 增强版</title>
-<link rel="stylesheet" href="verify.css?v=game-view-3">
-<script type="module" src="play.js?v=game-view-3"></script>
+<link rel="stylesheet" href="verify.css?v=game-view-4">
+<script type="module" src="play.js?v=game-view-4"></script>
 </head>
 <body>
 <main id="local-verify">
@@ -18,7 +18,7 @@
 <header><div><p>光荣 · 日版 Rev 1</p><h1>西游记</h1></div><p class="badge">原版美术 · 网页增强</p></header>
 <div class="language-tools"><label>游戏语言 <select id="game-language"><option value="zh-Hans">简体中文</option><option value="ja">日文原版</option></select></label><span id="translation-status" role="status"></span><p class="note">语言选择在下次启动时生效；请先保存并退出，再重新打开游戏。</p></div>
 <section id="local-disc-panel" hidden aria-label="本地游戏镜像"><label for="local-disc">选择本地游戏镜像</label><input id="local-disc" type="file" accept=".bin,.img"><p class="note">选择已解压的日版 Rev 1 .bin 文件。游戏镜像仅在设备上读取，不会上传。每次打开网页需重新选择；存档会保留在当前浏览器。</p><p id="disc-status" role="status"></p></section>
-<div class="session-tools"><button id="finish" type="button" disabled>保存记忆卡并退出</button><button id="reload-game" type="button" disabled>重新打开游戏</button></div>
+<section class="input-settings" aria-label="本地玩家"><strong>当前玩家：<span id="player-current">正在识别…</span></strong><div><label>切换玩家 <select id="player-select"></select></label><button id="player-new" type="button">新增玩家</button></div><label>玩家名称 <input id="player-name" maxlength="32" autocomplete="off"></label><button id="player-rename" type="button">修改名称</button><p id="player-status" role="status"></p><p class="note">自动生成本地标识，无需输入 Key。每位玩家独立保存两张记忆卡；玩家 1 保留原有存档。同一浏览器多人共用时请切换玩家。清除网站数据会删除本地存档，换设备请使用记忆卡导出／导入。</p></section><div class="session-tools"><button id="finish" type="button" disabled>保存记忆卡并退出</button><button id="reload-game" type="button" disabled>重新打开游戏</button></div>
 </div><section id="party-state" hidden aria-label="三藏状态"><strong>三藏 <small>角色状态</small></strong><label>HP <span id="hero-hp"></span><progress id="hp-meter" aria-label="生命值"></progress></label><label>MP <span id="hero-mp"></span><progress id="mp-meter" aria-label="法力值"></progress></label></section>
 <section id="dialogue-panel" hidden aria-label="当前对白"><strong>当前对白 <small id="dialogue-language">日文原文</small></strong><p id="dialogue-text" lang="ja"></p></section>
 <div class="preferences">

@@ -1,3 +1,4 @@
+import { loadProfiles, createPlayer, selectPlayer, renamePlayer } from "./player-profiles.js?v=game-view-4";
 // The play page: picks the disc, makes the shared buffers (web/layout.js),
 // runs play-worker.js, and on the main thread draws frames (web/present.js),
 // plays the audio ring (web/audio.js) and feeds the keyboard and gamepads
@@ -60,9 +61,9 @@
 // the file as it was shown, gzipped, for the player to drag in; a
 // maintainer's game-data label then has .github/workflows/game-data.yml
 // check it (tools/gamedata) and open a pull request adding it under games/.
-import { CARD_NAMES, acquireCardLock, readCard, replaceCard, readPreviousCard } from "./card-store.js";
-import { setupTouchLayout } from "./mobile-controls.js?v=game-view-3";
-import { mountGameShell } from "./game-shell.js?v=game-view-3";
+import { CARD_NAMES, setCardDirectory, acquireCardLock, readCard, replaceCard, readPreviousCard } from "./card-store.js?v=game-view-4";
+import { setupTouchLayout } from "./mobile-controls.js?v=game-view-4";
+import { mountGameShell } from "./game-shell.js?v=game-view-4";
 import { validateDiscManifest } from "./chunked-disc.js";
 import { makeControls, wirePad } from "./web-controls.js";
 import { SCANCODE_OF_CODE } from "./keys.js";
@@ -320,7 +321,7 @@ function playStored(name) {
 	const show = () => ($("convert-text").textContent =
 		`Converting ${name} to native code (${Math.round((performance.now() - t0) / 1000)} s)${last ? `: ${last}` : ""}`);
 	const timer = setInterval(show, 1000);
-	const conv = new Worker("play-worker.js?v=game-view-3", { type: "module" });
+	const conv = new Worker("play-worker.js?v=game-view-4", { type: "module" });
 	let over = false;
 	const finish = (note) => {
 		if (over) return;
@@ -537,6 +538,7 @@ async function startAudio(rate) {
 
 // ---- running ----
 
+let activePlayer=null;
 let appShell=null;
 let releaseShellControls=()=>{};
 let worker = null;
@@ -555,7 +557,7 @@ let verifiedRunning = false;
 let releaseCardLock = null;
 function releaseCards() { releaseCardLock?.(); releaseCardLock=null; }
 function updateCardTools() {
-    for(const id of ['card-import','card-export','card-previous','card-slot']) if($(id))$(id).disabled=verifiedRunning;
+    for(const id of ['card-import','card-export','card-previous','card-slot','player-select','player-new','player-name','player-rename']) if($(id))$(id).disabled=verifiedRunning;
 }
 let persistedCards = 0;
 let persistenceRetryable = false;
@@ -1117,6 +1119,16 @@ async function sendGamedata() {
 async function prepareVerifiedRun() {
 	const button = $("start");
 	const status = $("local-status");
+    try{
+        const profiles=await loadProfiles();activePlayer=profiles.players.find(p=>p.id===profiles.active);setCardDirectory(activePlayer.directory);
+        for(const player of profiles.players){const option=new Option(player.name,player.id);$("player-select").add(option);}
+        $("player-select").value=activePlayer.id;$("player-name").value=activePlayer.name;
+        $("player-current").textContent=activePlayer.name;$("player-status").textContent='已自动识别本地玩家。游戏运行时，请先保存记忆卡并退出，再切换玩家。';
+    }catch(e){status.textContent='无法读取本地玩家：'+e.message;$("launch-message").textContent=status.textContent;return;}
+    const playerAction=async action=>{if(verifiedRunning)return;let unlock;try{unlock=await acquireCardLock();await action();location.reload();}catch(e){$("player-status").textContent=e.message;$("player-select").value=activePlayer.id;}finally{unlock?.();}};
+    $("player-new").onclick=()=>playerAction(()=>createPlayer());
+    $("player-select").onchange=()=>playerAction(()=>selectPlayer($("player-select").value));
+    $("player-rename").onclick=()=>playerAction(()=>renamePlayer(activePlayer.id,$("player-name").value));
     try{$("game-language").value=localStorage.getItem('saiyuuki-language')==='ja'?'ja':'zh-Hans';}catch{}
     $("game-language").onchange=()=>{try{localStorage.setItem('saiyuuki-language',$("game-language").value);}catch{}};
 	$("finish").addEventListener("click", () => {
@@ -1189,7 +1201,7 @@ async function prepareVerifiedRun() {
     $("card-export").onclick=()=>cardAction(async()=>{
         const bytes=await readCard(slot());
         if(!bytes)throw new Error('此插槽尚无已保存的记忆卡。');
-        download(new Blob([bytes]),CARD_NAMES[slot()-1]);$("card-status").textContent='已导出记忆卡，可保存在其他位置。';
+        download(new Blob([bytes]),`${activePlayer.name}-${activePlayer.id.slice(0,8)}-${CARD_NAMES[slot()-1]}`);$("card-status").textContent='已导出记忆卡，可保存在其他位置。';
     });
     $("card-previous").onclick=()=>cardAction(async()=>{
         const bytes=await readPreviousCard(slot());
@@ -1249,7 +1261,7 @@ async function prepareVerifiedRun() {
             $("finish").disabled = false;
             start({ wasm: "play.wasm", ...discInput,
 				localePatchUrl:$("game-language").value==='zh-Hans'?'zh-patch.json':null,
-                stateBridge: true, persistData: true, dataPaths: ["saiyuuki-jp-rev1-slot1.mcd", "saiyuuki-jp-rev1-slot2.mcd"], env: { PS_NATIVE: "1", PS_LEARN: "0", PS_MCD: "/data/saiyuuki-jp-rev1-slot1.mcd", PS_MCD2: "/data/saiyuuki-jp-rev1-slot2.mcd" } });
+                stateBridge: true, persistData: true, dataDirectory: activePlayer.directory, dataPaths: ["saiyuuki-jp-rev1-slot1.mcd", "saiyuuki-jp-rev1-slot2.mcd"], env: { PS_NATIVE: "1", PS_LEARN: "0", PS_MCD: "/data/saiyuuki-jp-rev1-slot1.mcd", PS_MCD2: "/data/saiyuuki-jp-rev1-slot2.mcd" } });
 		} catch (e) {
             verifiedRunning=false;releaseCards();updateCardTools();
             $("game-language").disabled=false;

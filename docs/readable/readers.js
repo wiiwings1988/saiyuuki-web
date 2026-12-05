@@ -112,7 +112,11 @@ export async function store(name, sources) {
 const DATA = "data";
 
 // Every stored file of /data: [path ("a/b"), bytes]. Workers only.
-export async function dataLoad() {
+export async function dataDirectory(name = DATA) {
+ if(name!==DATA&&!/^saiyuuki-player-[0-9a-f-]{36}$/.test(name))throw new Error("Invalid player storage directory");
+ return (await navigator.storage.getDirectory()).getDirectoryHandle(name,{create:true});
+}
+export async function dataLoad(directory = DATA) {
 	const out = [];
 	const walk = async (dir, prefix) => {
 		for await (const [name, h] of dir.entries()) {
@@ -120,7 +124,7 @@ export async function dataLoad() {
 			else out.push([prefix + name, new Uint8Array(await (await h.getFile()).arrayBuffer())]);
 		}
 	};
-	await walk(await (await navigator.storage.getDirectory()).getDirectoryHandle(DATA, { create: true }), "");
+	await walk(await dataDirectory(directory), "");
 	return out;
 }
 
@@ -132,8 +136,8 @@ export async function dataLoad() {
 // before that file is written and written again after, and a sync cut short
 // leaves no key beside a blob it does not match. Workers only; throws on a
 // full quota.
-export async function dataSave(files, before) {
-	const root = await (await navigator.storage.getDirectory()).getDirectoryHandle(DATA, { create: true });
+export async function dataSave(files, before, directory = DATA) {
+	const root = await dataDirectory(directory);
 	const parent = async (path, create) => {
 		let dir = root;
 		for (const name of path.split("/").slice(0, -1)) dir = await dir.getDirectoryHandle(name, { create });
