@@ -1,3 +1,4 @@
+import { chunkedDiscReader } from "./chunked-disc.js";
 import { patchDiscReader } from "./localization.js";
 import { readPartyState, setDialogueDecoder } from "./game-state.js";
 // The play Worker: runs play.wasm (or, for the gate, another module with the
@@ -42,7 +43,8 @@ const GS_WARM_STEP = 1024;
 // files or urls: copy them into the store under that name first, and read
 // them as picked or by URL if that fails (no OPFS, a full quota). Neither:
 // read files or urls directly.
-async function discFor({ files, urls, store: name, stored }) {
+async function discFor({ files, urls, store: name, stored, onlineDisc }) {
+    if(onlineDisc)return {disc:new Map([[onlineDisc.name,chunkedDiscReader(onlineDisc)]]),close(){},info:{kind:"online"}};
 	if (stored) {
 		// A Worker the page just stopped (Skip on the conversion) lets go of
 		// the disc's handles a little after, so a lock is tried for a while

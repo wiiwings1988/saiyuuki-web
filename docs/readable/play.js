@@ -61,7 +61,9 @@
 // maintainer's game-data label then has .github/workflows/game-data.yml
 // check it (tools/gamedata) and open a pull request adding it under games/.
 import { CARD_NAMES, acquireCardLock, readCard, replaceCard, readPreviousCard } from "./card-store.js";
-import { setupTouchLayout } from "./mobile-controls.js";
+import { setupTouchLayout } from "./mobile-controls.js?v=game-view-2";
+import { mountGameShell } from "./game-shell.js?v=game-view-2";
+import { validateDiscManifest } from "./chunked-disc.js";
 import { makeControls, wirePad } from "./web-controls.js";
 import { SCANCODE_OF_CODE } from "./keys.js";
 import { LEARN_OUT, learnArgs, learnDeliver, learnSeed, VU_OUT, vuArgs, vuSeed } from "./learn.js";
@@ -99,6 +101,7 @@ function scrollLog() {
 // SharedArrayBuffer.
 async function isolate() {
 	if (crossOriginIsolated) {
+        if(document.documentElement.dataset.hosting==='static')navigator.serviceWorker?.register('sw.js',{updateViaCache:'none'}).catch(()=>{});
 		if (typeof SharedArrayBuffer === "function") return true;
 		// A reload cannot help: the browser withholds it even when isolated.
 		return refuse("The page is cross-origin isolated, but this browser does not provide SharedArrayBuffer");
@@ -317,7 +320,7 @@ function playStored(name) {
 	const show = () => ($("convert-text").textContent =
 		`Converting ${name} to native code (${Math.round((performance.now() - t0) / 1000)} s)${last ? `: ${last}` : ""}`);
 	const timer = setInterval(show, 1000);
-	const conv = new Worker("play-worker.js", { type: "module" });
+	const conv = new Worker("play-worker.js?v=game-view-2", { type: "module" });
 	let over = false;
 	const finish = (note) => {
 		if (over) return;
@@ -534,6 +537,8 @@ async function startAudio(rate) {
 
 // ---- running ----
 
+let appShell=null;
+let releaseShellControls=()=>{};
 let worker = null;
 let present = null;
 let displayFilter = "original";
@@ -560,6 +565,7 @@ function updatePersistenceStatus() {
     $("finish").disabled = !(persistenceState === "failed" && persistenceRetryable);
     if(!verifiedRunning)releaseCards();
     updateCardTools();
+    if($("reload-game"))$("reload-game").disabled=verifiedRunning;
     $("finish").textContent = persistenceRetryable ? "重试保存记忆卡" : "保存记忆卡并退出";
     if (persistenceState === "saved") {
         const result = persistedCards > 0 ? "记忆卡数据已写入浏览器，可刷新后从游戏菜单读档。" : "未发现游戏内存档；本次没有可恢复的游戏进度。";
@@ -634,6 +640,7 @@ function onMessage({ data }) {
 	}
 	if (data.error !== undefined) {
 		errors.push(data.error);
+        if(firstPresentMs===null&&$("launch-message")){$("launch-panel").hidden=false;$("launch-message").textContent='加载失败：'+String(data.error).split('\n')[0];}
 		log(`\n${data.error}\n`);
 		done = { code: -1, ...data.times };
 		endedAt = performance.now();
@@ -855,8 +862,10 @@ function tick() {
 		Atomics.store(tickAt, 0, BigInt(Math.round((performance.timeOrigin + now) * 1000)));
 		Atomics.add(ctl, CONTROL.TICK_WORD, 1);
 	}
-	if (worker && firstPresentMs === null && Atomics.load(new Int32Array(shared.present, 0, 4), PRESENT.FRAMES_WORD) > 0)
-		firstPresentMs = Math.round(now - startedAt);
+	if (worker && firstPresentMs === null && Atomics.load(new Int32Array(shared.present, 0, 4), PRESENT.FRAMES_WORD) > 0) {
+        firstPresentMs = Math.round(now - startedAt);
+        if($("launch-message")){$("launch-panel").hidden=true;$("local-status").textContent='游戏运行中，可在顶部设置切换操作方式。';}
+    }
 	if (worker && done === null) record(now);
 	if (present) {
 		try {
@@ -1105,7 +1114,7 @@ async function sendGamedata() {
 }
 
 
-function prepareVerifiedRun() {
+async function prepareVerifiedRun() {
 	const button = $("start");
 	const status = $("local-status");
     try{$("game-language").value=localStorage.getItem('saiyuuki-language')==='ja'?'ja':'zh-Hans';}catch{}
@@ -1154,7 +1163,9 @@ function prepareVerifiedRun() {
     window.saiyuuki=Object.freeze({getState:()=>latestGameState?structuredClone(latestGameState):null,press:controls.press});
     const padInput=wirePad(document.querySelectorAll("[data-game-key]"),controls);
     const touchLayout=setupTouchLayout({pad:document.querySelector('.web-pad'),stage:document.querySelector('.stage'),home:$("pad-home"),canvas:$("screen"),release:padInput.releaseAll,onLayout:()=>{if(present)present.redraw=true;}});
+    releaseShellControls=padInput.releaseAll;appShell.bindControls(touchLayout);
     $("exit-fullscreen").onclick=()=>touchLayout.exit().catch(e=>{status.textContent=e.message;});
+    $("request-fullscreen").onclick=()=>touchLayout.toggle().catch(e=>{status.textContent=e.message;});
     $("touch-game-view").onclick=()=>touchLayout.toggle().catch(e=>{status.textContent=e.message;});
     window.addEventListener('blur',padInput.releaseAll);
     document.addEventListener('visibilitychange',()=>{if(document.hidden)padInput.releaseAll();});
@@ -1197,7 +1208,8 @@ function prepareVerifiedRun() {
     const discName = "Saiyuuki (Japan) (Rev 1).bin";
     const discUrl = `/disc/${encodeURIComponent(discName)}`;
     const hosted=document.documentElement.dataset.hosting==='static';
-    let pickedDisc=null;
+    let pickedDisc=null,onlineDisc=null;
+    const launchMessage=$("launch-message");
     $("local-disc-panel").hidden=!hosted;
     button.disabled=hosted;
     if(hosted)status.textContent='先选择设备上的游戏镜像，再开始游戏。';
@@ -1206,6 +1218,7 @@ function prepareVerifiedRun() {
         if(!file){$("disc-status").textContent='尚未选择镜像。';button.disabled=hosted;return;}
         if(file.size!==544099920){$("disc-status").textContent='文件大小与日版 Rev 1 不符。请选择解压后的 .bin 镜像，不要选择压缩包或 .cue。';button.disabled=true;return;}
         pickedDisc=file;$("disc-status").textContent='镜像已选择，只在本机读取。';button.disabled=false;
+        $("settings-dialog").close();button.click();
     });
 	button.addEventListener("click", async () => {
 		button.disabled = true;
@@ -1214,20 +1227,23 @@ function prepareVerifiedRun() {
             let discInput;
             if(pickedDisc){discInput={args:[`/disc/${pickedDisc.name}`],files:[pickedDisc]};}
             else{
-                if(hosted)throw new Error('请先选择本地游戏镜像');
+                if(hosted){if(!onlineDisc)throw new Error('请在设置中选择本地镜像，或等待在线资源发布');discInput={args:[`/disc/${onlineDisc.name}`],onlineDisc};}
+                else{
                 const disc=await fetch(discUrl,{method:'HEAD'});
                 if(!disc.ok)throw new Error('原版光盘镜像不可读');
                 const size=Number(disc.headers.get('Content-Length'));
                 if(size!==544099920)throw new Error('镜像长度与核验版本不一致');
                 discInput={args:[`/disc/${discName}`],urls:[{name:discName,url:discUrl,size}]};
+                }
             }
-			$("launch-panel").hidden = true;
-			status.textContent = "游戏已启动，可使用键盘或下方按钮。键盘无响应时，先点一下游戏画面。";
+			$("launch-panel").hidden = false;
+            launchMessage.textContent="正在载入游戏资源，请稍候…";
+            status.textContent="正在载入游戏资源…";
 			if (typeof navigator.storage?.getDirectory !== "function") throw new Error("此浏览器不支持本地存档，请使用支持 OPFS 的浏览器");
             await navigator.storage.getDirectory();
             releaseCardLock = await acquireCardLock();
             verifiedRunning = true;
-            $("game-language").disabled=true;
+            $("reload-game").disabled=true;
             $("local-disc").disabled=true;
             updateCardTools();
             $("finish").disabled = false;
@@ -1244,9 +1260,27 @@ function prepareVerifiedRun() {
 			$("launch-panel").hidden = false;
 		}
 	});
+
+    if(hosted){
+        status.textContent='检查在线游戏资源…';
+        try{
+            const url=new URL('disc/manifest.json',location.href);
+            const response=await fetch(url,{cache:'no-store'});
+            if(response.ok){
+                onlineDisc=validateDiscManifest(await response.json(),url);
+                $("local-disc-panel").hidden=true;button.disabled=false;
+                launchMessage.textContent='正在载入游戏，资源按需下载…';
+                status.textContent='正在载入在线游戏资源…';button.click();
+            }else if(response.status===404){
+                launchMessage.textContent='在线资源尚未发布。请打开“设置”选择本地镜像。';
+                status.textContent='可在设置中选择本地镜像';
+            }else throw new Error(`HTTP ${response.status}`);
+        }catch(e){launchMessage.textContent=`在线资源暂不可用：${e.message}。可在设置中选择本地镜像。`;status.textContent='在线资源加载失败，可使用本地镜像';}
+    }else{button.click();}
 }
 
 async function main() {
+    appShell=mountGameShell({onRelease:()=>releaseShellControls(),onFocus:()=>$("screen").focus({preventScroll:true}),diagnostics:()=>({origin:location.origin,secure:isSecureContext,crossOriginIsolated,frame:latestGameState?.frame??null,controlMode:document.body.dataset.controlMode,touchButtonsVisible:!document.querySelector('.web-pad').hidden,audio:audioContext?.state??'not-started',running:!!worker&&done===null,persistence:persistenceState,errors:errors.slice(-8)})});
 	fetch("commit.txt").then((r) => (r.ok ? r.text() : "?")).then((t) => {
 		$("sha").textContent = t.trim();
 		commit = /^[0-9a-f]{40}$/.test(t.trim()) ? t.trim() : null;
@@ -1258,8 +1292,8 @@ async function main() {
 	makeShared();
 	wireKeyboard($("screen"));
 	if ($("local-verify")) {
-		prepareVerifiedRun();
 		requestAnimationFrame(tick);
+        await prepareVerifiedRun();
 		return;
 	}
 	$("disc").addEventListener("change", (e) => pick(e.target.files));
