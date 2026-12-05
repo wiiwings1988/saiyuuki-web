@@ -1,3 +1,13 @@
+// Rotate the game surface on portrait phones without requiring an orientation API.
+export function installMobileViewport(stage){
+ if(!stage)return;
+ const media=matchMedia('(pointer: coarse)');
+ const apply=()=>{const mobile=media.matches||navigator.maxTouchPoints>0;const rotated=mobile&&innerHeight>innerWidth;
+  stage.classList.toggle('mobile-landscape',rotated);
+  stage.style.setProperty('--game-width',`${rotated?innerHeight:innerWidth}px`);
+ };
+ media.addEventListener('change',apply);window.addEventListener('resize',apply);window.visualViewport?.addEventListener('resize',apply);apply();
+}
 // The page always opens in game view; native fullscreen remains a user gesture.
 export function setupTouchLayout({pad,stage,home,canvas,release,onLayout}) {
  const media=matchMedia('(pointer: coarse), (max-width: 760px)');
@@ -14,7 +24,7 @@ export function setupTouchLayout({pad,stage,home,canvas,release,onLayout}) {
  const exit=async()=>{if(document.fullscreenElement===stage)await document.exitFullscreen();apply();};
  const toggle=async()=>{
   if(document.fullscreenElement===stage){await exit();return;}
-  if(stage.requestFullscreen){try{await stage.requestFullscreen();}catch{}}
+  if(stage.requestFullscreen){try{await stage.requestFullscreen();if(media.matches)await screen.orientation?.lock?.("landscape");}catch{}}
   apply();canvas.focus({preventScroll:true});
  };
  media.addEventListener('change',apply);document.addEventListener('fullscreenchange',apply);

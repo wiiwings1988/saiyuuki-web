@@ -1,4 +1,4 @@
-import { loadProfiles, createPlayer, selectPlayer, renamePlayer } from "./player-profiles.js?v=game-view-4";
+import { loadProfiles, createPlayer, selectPlayer, renamePlayer } from "./player-profiles.js?v=game-view-5";
 // The play page: picks the disc, makes the shared buffers (web/layout.js),
 // runs play-worker.js, and on the main thread draws frames (web/present.js),
 // plays the audio ring (web/audio.js) and feeds the keyboard and gamepads
@@ -61,9 +61,9 @@ import { loadProfiles, createPlayer, selectPlayer, renamePlayer } from "./player
 // the file as it was shown, gzipped, for the player to drag in; a
 // maintainer's game-data label then has .github/workflows/game-data.yml
 // check it (tools/gamedata) and open a pull request adding it under games/.
-import { CARD_NAMES, setCardDirectory, acquireCardLock, readCard, replaceCard, readPreviousCard } from "./card-store.js?v=game-view-4";
-import { setupTouchLayout } from "./mobile-controls.js?v=game-view-4";
-import { mountGameShell } from "./game-shell.js?v=game-view-4";
+import { CARD_NAMES, setCardDirectory, acquireCardLock, readCard, replaceCard, readPreviousCard } from "./card-store.js?v=game-view-5";
+import { setupTouchLayout, installMobileViewport } from "./mobile-controls.js?v=game-view-5";
+import { mountGameShell } from "./game-shell.js?v=game-view-5";
 import { validateDiscManifest } from "./chunked-disc.js";
 import { makeControls, wirePad } from "./web-controls.js";
 import { SCANCODE_OF_CODE } from "./keys.js";
@@ -101,34 +101,46 @@ function scrollLog() {
 // the headers. Resolves to whether the page is isolated and has
 // SharedArrayBuffer.
 async function isolate() {
-	if (crossOriginIsolated) {
+    const retryURL=new URL(location.href),retried=retryURL.searchParams.has('coi_retry');
+    if(crossOriginIsolated && typeof SharedArrayBuffer==='function'){
+        retryURL.searchParams.delete('coi_retry');window.history.replaceState(null,'',retryURL);
         if(document.documentElement.dataset.hosting==='static')navigator.serviceWorker?.register('sw.js',{updateViaCache:'none'}).catch(()=>{});
-		if (typeof SharedArrayBuffer === "function") return true;
-		// A reload cannot help: the browser withholds it even when isolated.
-		return refuse("The page is cross-origin isolated, but this browser does not provide SharedArrayBuffer");
-	}
-	const KEY = `saiyuuki-coi:${new URL("./",location.href).pathname}`;
-	if (navigator.serviceWorker && !sessionStorage.getItem(KEY)) {
-		try {
-			await navigator.serviceWorker.register("sw.js");
-			await navigator.serviceWorker.ready;
-			sessionStorage.setItem(KEY, "1");
-			location.reload();
-			return new Promise(() => {}); // the reload takes over
-		} catch (e) {
-			errors.push(`service worker: ${e.message}`);
-		}
-	}
-	sessionStorage.removeItem(KEY);
-	return refuse(window.isSecureContext ? "The page could not be cross-origin isolated" :
-		"The page is not in a secure context (use https or localhost), so it cannot be cross-origin isolated");
+        return true;
+    }
+    if(!isSecureContext)return refuse('请使用 HTTPS 链接打开游戏。');
+    if(crossOriginIsolated)return refuse('当前浏览器未提供游戏需要的共享内存能力。');
+    if(navigator.serviceWorker && !retried){
+        try{
+            $("launch-message").textContent='正在准备浏览器兼容环境…';
+            await Promise.race([(async()=>{
+                await navigator.serviceWorker.register('sw.js',{updateViaCache:'none'});
+                await navigator.serviceWorker.ready;
+                if(!navigator.serviceWorker.controller)await new Promise(resolve=>{
+                    const changed=()=>{if(navigator.serviceWorker.controller){navigator.serviceWorker.removeEventListener('controllerchange',changed);resolve();}};
+                    navigator.serviceWorker.addEventListener('controllerchange',changed);changed();
+                });
+            })(),new Promise((_,reject)=>setTimeout(()=>reject(new Error('兼容服务准备超时')),15000))]);
+            retryURL.searchParams.set('coi_retry','1');location.replace(retryURL.href);
+            return new Promise(()=>{});
+        }catch(e){errors.push(`service worker: ${e.message}`);}
+    }
+    return refuse('当前浏览器未能开启游戏需要的共享内存环境。');
 }
-
-// Shows why the player cannot run. Returns false, for isolate().
 function refuse(why) {
-	$("isolation").textContent = `${why}. The player needs SharedArrayBuffer, which only an isolated page has.`;
-	$("isolation").hidden = false;
-	return false;
+    document.querySelector('.stage').classList.add('compatibility-blocked');
+    $("launch-message").textContent='请在系统浏览器中打开';$("start").hidden=true;
+    $("local-status").textContent='当前浏览器暂不能运行游戏';
+    $("isolation").textContent=why+' 如果是在微信、QQ 等应用内打开，请点右上角菜单，选择“在浏览器中打开”。Android 可使用最新版 Chrome，iPhone 可使用 Safari。';
+    $("isolation").hidden=false;$("compatibility-help").hidden=false;
+    const url=new URL(location.href);url.searchParams.delete('coi_retry');
+    $("browser-url").value=url.href;
+    $("copy-browser-url").onclick=async()=>{try{await navigator.clipboard.writeText(url.href);$("compatibility-status").textContent='链接已复制，请粘贴到系统浏览器。';}catch{$("browser-url").focus();$("browser-url").select();$("compatibility-status").textContent='请长按上方链接复制。';}};
+    $("retry-browser").onclick=()=>location.replace(url.href);
+    if(/Android/i.test(navigator.userAgent)){
+        const link=$("open-chrome");link.hidden=false;
+        link.href=`intent://${url.host}${url.pathname}${url.search}#Intent;scheme=https;package=com.android.chrome;S.browser_fallback_url=${encodeURIComponent(url.href)};end`;
+    }
+    return false;
 }
 
 // The shared buffers, made once the page is isolated (SharedArrayBuffer
@@ -321,7 +333,7 @@ function playStored(name) {
 	const show = () => ($("convert-text").textContent =
 		`Converting ${name} to native code (${Math.round((performance.now() - t0) / 1000)} s)${last ? `: ${last}` : ""}`);
 	const timer = setInterval(show, 1000);
-	const conv = new Worker("play-worker.js?v=game-view-4", { type: "module" });
+	const conv = new Worker("play-worker.js?v=game-view-5", { type: "module" });
 	let over = false;
 	const finish = (note) => {
 		if (over) return;
@@ -528,8 +540,9 @@ async function startAudio(rate) {
 			audioStats.silent += data.silent;
 		};
 		node.connect(audioContext.destination);
-		if(!audioMuted)await audioContext.resume();
-        if($("sound"))$("sound").textContent=audioContext.state==='running'?'静音':'开启声音';
+		audioContext.onstatechange=()=>{if($("sound"))$("sound").textContent=audioMuted?'开启声音':audioContext.state==='running'?'静音':'声音待解锁';};
+        audioContext.onstatechange();
+        if(!audioMuted)audioContext.resume().catch(e=>log(`audio: ${e.message}\n`));
 	} catch (e) {
 		errors.push(`audio: ${e.message}`);
 		log(`audio: ${e.message}\n`);
@@ -1292,6 +1305,11 @@ async function prepareVerifiedRun() {
 }
 
 async function main() {
+    installMobileViewport(document.querySelector(".stage"));
+    const unlockSound=e=>{if(e.target.closest?.("#sound")||audioMuted||!audioContext)return;audioContext.resume().catch(()=>{});};
+    document.addEventListener("pointerdown",unlockSound,{capture:true,passive:true});
+    document.addEventListener("pointerup",unlockSound,{capture:true,passive:true});
+    document.addEventListener("keydown",unlockSound,{capture:true});
     appShell=mountGameShell({onRelease:()=>releaseShellControls(),onFocus:()=>$("screen").focus({preventScroll:true}),diagnostics:()=>({origin:location.origin,secure:isSecureContext,crossOriginIsolated,frame:latestGameState?.frame??null,controlMode:document.body.dataset.controlMode,touchButtonsVisible:!document.querySelector('.web-pad').hidden,audio:audioContext?.state??'not-started',running:!!worker&&done===null,persistence:persistenceState,errors:errors.slice(-8)})});
 	fetch("commit.txt").then((r) => (r.ok ? r.text() : "?")).then((t) => {
 		$("sha").textContent = t.trim();
@@ -1416,6 +1434,8 @@ async function postReport(report) {
 }
 
 main().catch((e) => {
+    if($("launch-message"))$("launch-message").textContent="启动失败："+e.message;
+    if($("local-status"))$("local-status").textContent="启动失败，请在设置中查看运行日志。";
 	errors.push(String(e?.stack ?? e));
 	log(`${e.message}\n`);
 	if (test) postReport({ isolated: crossOriginIsolated, errors, userAgent: navigator.userAgent });
