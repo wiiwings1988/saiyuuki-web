@@ -1,0 +1,44 @@
+<!doctype html>
+<html lang="zh-CN" data-hosting="static">
+<head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>西游记 · Web 增强版</title>
+<link rel="stylesheet" href="verify.css">
+<script type="module" src="play.js"></script>
+</head>
+<body>
+<main id="local-verify">
+<header><div><p>光荣 · 日版 Rev 1</p><h1>西游记</h1></div><p class="badge">原版美术 · 网页增强</p></header>
+<div class="language-tools"><label>游戏语言 <select id="game-language"><option value="zh-Hans">简体中文</option><option value="ja">日文原版</option></select></label><span id="translation-status" role="status"></span></div>
+<section id="local-disc-panel" hidden aria-label="本地游戏镜像"><label for="local-disc">选择本地游戏镜像</label><input id="local-disc" type="file" accept=".bin,.img"><p class="note">选择已解压的日版 Rev 1 .bin 文件。游戏镜像仅在设备上读取，不会上传。每次打开网页需重新选择；存档会保留在当前浏览器。</p><p id="disc-status" role="status"></p></section>
+<div class="game-layout"><div class="play-area">
+<section class="stage" aria-label="原版运行画面">
+<button id="exit-fullscreen" type="button" aria-label="退出游戏模式">退出游戏模式</button>
+<canvas id="screen" tabindex="0" aria-label="游戏画面，点击后可操作键盘"></canvas>
+<div id="launch-panel"><button id="start" type="button" disabled>开始游戏</button></div>
+</section>
+<div class="session-tools"><button id="fullscreen" type="button">全屏</button><button id="sound" type="button">开启声音</button><button id="finish" type="button" disabled>保存记忆卡并退出</button></div>
+</div><aside class="game-sidebar" aria-label="操作与游戏信息">
+<div id="pad-home"><nav class="web-pad" aria-label="游戏操作">
+<div class="touch-pad-heading"><span>触控手柄</span><button id="touch-game-view" type="button">展开画面</button></div>
+<div class="pad-main"><div class="direction-pad" aria-label="方向">
+<button data-game-key="ArrowUp" class="pad-up" aria-label="向上">↑</button><button data-game-key="ArrowLeft" class="pad-left" aria-label="向左">←</button><span class="pad-center" aria-hidden="true">✦</span><button data-game-key="ArrowRight" class="pad-right" aria-label="向右">→</button><button data-game-key="ArrowDown" class="pad-down" aria-label="向下">↓</button>
+</div><div class="action-pad"><button data-game-key="ShiftLeft" class="primary-action">确认 <small>○</small></button><button data-game-key="KeyE">返回 <small>×</small></button><button data-game-key="Enter">菜单 <small>START</small></button></div></div>
+<details class="extra-pad"><summary>镜头与更多按键</summary><div class="extra-buttons"><button data-game-key="WheelUp">L1 左旋</button><button data-game-key="WheelDown">R1 右旋</button><button data-game-key="KeyQ">L2</button><button data-game-key="KeyR">R2</button><button data-game-key="Space">△ 情报</button><button data-game-key="Tab">□</button><button data-game-key="Backspace">SELECT</button></div></details>
+</nav></div>
+<section id="party-state" hidden aria-label="三藏状态"><strong>三藏 <small>角色状态</small></strong><label>HP <span id="hero-hp"></span><progress id="hp-meter" aria-label="生命值"></progress></label><label>MP <span id="hero-mp"></span><progress id="mp-meter" aria-label="法力值"></progress></label></section>
+<section id="dialogue-panel" hidden aria-label="当前对白"><strong>当前对白 <small id="dialogue-language">日文原文</small></strong><p id="dialogue-text" lang="ja"></p></section>
+</aside></div>
+<div class="preferences">
+<details id="display-tools"><summary>显示与字幕</summary><label>画面 <select id="display-filter"><option value="original">原版显示</option><option value="pixel">锐利像素</option><option value="smooth">柔和显示</option></select></label> <label>缩放 <select id="display-scale"><option value="fit">适应窗口</option><option value="integer">像素整倍显示</option></select></label> <label><input id="caption-enabled" type="checkbox" checked> 放大对白</label> <label>字幕字号 <input id="caption-size" type="range" min="16" max="30" value="18" aria-label="字幕字号"></label><p class="note">始终保留原版比例。整倍显示让像素边缘更均匀，周围可能留黑边；小屏幕自动缩小适配。</p></details>
+<details id="card-tools"><summary>记忆卡备份与恢复</summary><p class="note">退出游戏并保存完成后，可导出到文件。在开始游戏前导入原始 .mcd 记忆卡；导入会替换所选插槽，同时保留上一份卡。</p><label>插槽 <select id="card-slot"><option value="1">1</option><option value="2">2</option></select></label> <button id="card-export" type="button">导出记忆卡</button> <button id="card-import" type="button">导入记忆卡</button> <button id="card-previous" type="button">导出替换前备份</button><input id="card-file" type="file" accept=".mcd,.mcr,.bin" hidden><p id="card-status" role="status"></p></details>
+</div>
+<p id="isolation" hidden></p>
+<p id="local-status" role="status">可开始新游戏，或从记忆卡继续原版进度。</p>
+<details class="keyboard-help"><summary>键盘操作与存档提示</summary><div class="controls"><span><kbd>Enter</kbd> 开始 / 跳过片头</span><span><kbd>↑</kbd> <kbd>↓</kbd> <kbd>←</kbd> <kbd>→</kbd> 选择</span><span><kbd>左 Shift</kbd> 确认</span><span><kbd>E</kbd> 返回</span></div>
+<p class="note">方向按钮支持触控长按；也可使用键盘或标准手柄。空格＝△，Tab＝□，Q/R＝L2/R2，滚轮＝L1/R1。请先在游戏菜单存档，再点“保存记忆卡并退出”，等待保存完成后关闭页面。退出按钮不会替代游戏内存档。</p></details>
+<details><summary>运行日志</summary><pre id="log"></pre><small>ps-recomp <code id="sha"></code></small></details>
+<div hidden><ul id="stored"></ul><button id="report" disabled>报告</button><button id="send" disabled>数据</button></div>
+</main>
+</body>
+</html>
