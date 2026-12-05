@@ -1,4 +1,8 @@
-import { chunkedDiscReader } from "./chunked-disc.js";
+import {setStorageLease,setStorageBackend} from "./local-storage.js?v=game-view-6";
+import {loadResource} from "./resource-loader.js?v=game-view-6";
+import { CompatRuntime } from "./compat-runtime.js?v=game-view-6";
+let compatRuntime=null;
+import { chunkedDiscReader } from "./chunked-disc.js?v=game-view-6";
 import { patchDiscReader } from "./localization.js";
 import { readPartyState, setDialogueDecoder } from "./game-state.js";
 // The play Worker: runs play.wasm (or, for the gate, another module with the
@@ -7,7 +11,7 @@ import { readPartyState, setDialogueDecoder } from "./game-state.js";
 import { Bands, NO_BAND } from "./band.js";
 import { buildId, NetImports, NO_NET } from "./net.js";
 import { LearnImports, NO_LEARN, NO_SDL, NO_VU, VuImports } from "./learn.js";
-import { dataLoad, dataSave, discOf, openStored, store } from "./readers.js?v=game-view-4";
+import { dataLoad, dataSave, discOf, openStored, store } from "./readers.js?v=game-view-6";
 import { Native } from "./native.js";
 import { Sdl } from "./sdl.js";
 import { memoryImport, Wasi } from "./wasi.js";
@@ -105,12 +109,15 @@ async function discFor({ files, urls, store: name, stored, onlineDisc }) {
 // as a normal run does, not one from an empty /data.
 let retryPersistence = null;
 onmessage = async ({ data }) => {
+    if(data.compatTick){compatRuntime?.tick(data.compatTick);return;}
+    if(data.compatInput){compatRuntime?.input(data.compatInput);return;}
     if (data.retryPersistence) {
         await retryPersistence?.();
         return;
     }
     retryPersistence = null;
-	const { wasm, args, env = {}, test = false, useStore = false, failSaves = true, control, audio, present, net: netBuffer, out = false, seed, persistData = true, dataPaths = null, dataDirectory = "data", stateBridge = false, localePatchUrl = null } = data;
+	const { storageLease=null, storageDatabase=false, compatibility=false, wasm, args, env = {}, test = false, useStore = false, failSaves = true, control, audio, present, net: netBuffer, out = false, seed, persistData = true, dataPaths = null, dataDirectory = "data", stateBridge = false, localePatchUrl = null } = data;
+	setStorageLease(storageLease);setStorageBackend(storageDatabase);
 	let wasi = null;
 	let disc = null;
 	const ring = [];
@@ -145,10 +152,10 @@ onmessage = async ({ data }) => {
 	try {
 		const t0 = performance.now();
 		// The bytes, not a stream: netplay's build id is their hash.
-		const response = await fetch(wasm);
-		if (!response.ok) throw new Error(`${wasm}: ${response.status}`);
-		const bytes = await response.arrayBuffer();
+		const bytes = await loadResource(wasm,compatibility?"兼容引擎":"游戏引擎",loading=>postMessage({loading}));
+        postMessage({loading:{label:"正在编译游戏引擎，首次启动可能需要稍等…"}});
 		const module = await WebAssembly.compile(bytes);
+        if(compatibility){env.PS_BANDS="1";env.PS_CORES="1";env.PS_NATIVE="0";env.PS_LEARN="0";env.PS_WARM="0";compatRuntime=new CompatRuntime((message,buffers)=>postMessage(message,buffers));}
 		// play.wasm imports its memory, shared with the band Workers.
 		const limits = memoryImport(bytes);
 		const memory = limits && new WebAssembly.Memory(limits);
@@ -191,8 +198,7 @@ onmessage = async ({ data }) => {
 		} else {
 			disc = await discFor(data);
             if(localePatchUrl){
-                const response=await fetch(localePatchUrl);if(!response.ok)throw new Error('无法读取中文补丁');
-                const patch=await response.json();
+                const patch=JSON.parse(new TextDecoder().decode(await loadResource(localePatchUrl,'汉化资源',loading=>postMessage({loading}))));
                 if(disc.disc.size!==1)throw new Error('汉化仅支持核验过的单轨日版镜像');
                 for(const [name,reader] of disc.disc)disc.disc.set(name,patchDiscReader(reader,patch));
                 setDialogueDecoder(patch.decoder);
@@ -223,7 +229,7 @@ onmessage = async ({ data }) => {
 		// /data from the store (readers.js), but in test mode, whose runs start
 		// from an empty /data so they compare with native ones (unless useStore).
 		if (seed) wasi.seed(seed);
-		if (persistData && (!test || useStore) && !out && typeof navigator.storage?.getDirectory === "function") {
+		if (persistData && (!test || useStore) && !out && (typeof navigator.storage?.getDirectory === "function" || typeof indexedDB!=="undefined")) {
 			try {
 				stored = await dataLoad(dataDirectory);
 				wasi.seed(stored);
@@ -236,7 +242,14 @@ onmessage = async ({ data }) => {
 		}
 		const tee = test ? (samples) => ring.push(samples.slice()) : null;
 		const sdl = out ? null : new Sdl({ control, audio, present, post: (m) => postMessage(m), tee });
-		const instance = await WebAssembly.instantiate(module, {
+		if(compatibility){
+            const queued=sdl.imports.SDL_GetQueuedAudioSize;sdl.imports.SDL_GetQueuedAudioSize=(...args)=>queued(...args)+(compatRuntime.audioQueued||0)*4;
+            const render=sdl.imports.SDL_RenderPresent,poll=wasi.imports.wasi_snapshot_preview1.poll_oneoff;
+            sdl.imports.SDL_RenderPresent=compatRuntime.wrap(()=>{render();return compatRuntime.frame();});
+            let sleepMs=0;wasi.sleep=ms=>{sleepMs=Math.max(sleepMs,ms);};
+            wasi.imports.wasi_snapshot_preview1.poll_oneoff=compatRuntime.wrap((...args)=>{sleepMs=0;const result=poll(...args);return new Promise(resolve=>setTimeout(()=>resolve(result),Math.max(0,sleepMs)));});
+        }
+        const instance = await WebAssembly.instantiate(module, {
 			...wasi.imports,
 			...(memory && { env: { memory } }),
 			"system:SDL2": sdl?.imports ?? NO_SDL,
@@ -276,8 +289,10 @@ onmessage = async ({ data }) => {
 				}
 			};
 		}
-		t1 = performance.now();
-		const code = wasi.run(instance);
+		postMessage({loading:{label:"正在启动游戏并按需读取场景…"}});
+        t1 = performance.now();
+        if(compatibility)compatRuntime.attach(instance,sdl,wasi);
+		const code = compatibility ? await compatRuntime.run() : wasi.run(instance);
         if (test || stateBridge) reportState();
 		times.runMs = Math.round(performance.now() - t1);
 		await save(code === 0);

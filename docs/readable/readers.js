@@ -1,3 +1,4 @@
+import {useDatabase,listLocal,writeLocal} from "./local-storage.js?v=game-view-6";
 // Disc readers for web/wasi.js in a Worker: {size, read(offset, length) ->
 // Uint8Array}. A picked file is read through FileReaderSync on File.slice,
 // so the image is never read whole; a test page's URL is read by HTTP
@@ -117,6 +118,7 @@ export async function dataDirectory(name = DATA) {
  return (await navigator.storage.getDirectory()).getDirectoryHandle(name,{create:true});
 }
 export async function dataLoad(directory = DATA) {
+    if(useDatabase())return listLocal(directory+"/");
 	const out = [];
 	const walk = async (dir, prefix) => {
 		for await (const [name, h] of dir.entries()) {
@@ -137,6 +139,7 @@ export async function dataLoad(directory = DATA) {
 // leaves no key beside a blob it does not match. Workers only; throws on a
 // full quota.
 export async function dataSave(files, before, directory = DATA) {
+    if(useDatabase()){await writeLocal([...files].map(([name,bytes])=>[directory+"/"+name,bytes.slice()]),before.filter(([name])=>!files.has(name)).map(([name])=>directory+"/"+name));return;}
 	const root = await dataDirectory(directory);
 	const parent = async (path, create) => {
 		let dir = root;

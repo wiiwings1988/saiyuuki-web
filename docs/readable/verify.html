@@ -3,15 +3,15 @@
 <head>
 <meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <title>西游记 · Web 增强版</title>
-<link rel="stylesheet" href="verify.css?v=game-view-5">
-<script type="module" src="play.js?v=game-view-5"></script>
+<link rel="stylesheet" href="verify.css?v=game-view-6">
+<script type="module" src="play.js?v=game-view-6"></script>
 </head>
 <body>
 <main id="local-verify">
 <section class="stage game-view" aria-label="游戏画面">
 <header class="game-topbar"><strong>西游记</strong><span id="top-status" role="status">准备游戏…</span><button id="sound" type="button" title="默认开启；浏览器可能需要首次触摸解锁">声音：开</button><button id="fullscreen" type="button">系统全屏</button><button id="open-settings" type="button" aria-haspopup="dialog" aria-expanded="false">设置</button></header>
 <canvas id="screen" tabindex="0" aria-label="游戏画面，点击后可操作键盘"></canvas>
-<div id="launch-panel"><div><p id="launch-message">准备游戏…</p><button id="start" type="button" disabled>开始游戏</button><p id="isolation" hidden></p><div id="compatibility-help" hidden><input id="browser-url" readonly aria-label="游戏链接"><div><button id="copy-browser-url" type="button">复制游戏链接</button><a id="open-chrome" hidden>用 Chrome 打开</a><button id="retry-browser" type="button">重新尝试</button></div><p id="compatibility-status" role="status"></p><p class="note">切换浏览器不会带走当前浏览器的本地存档；已有进度请从原浏览器导出记忆卡。</p></div><p class="note">游戏自动启动。首次操作按键会开启声音。</p></div></div>
+<div id="launch-panel"><div><p id="launch-message">准备游戏…</p><button id="start" type="button" disabled>开始游戏</button><button id="retry-load" type="button" hidden>重新加载</button><p id="isolation" hidden></p><div id="compatibility-help" hidden><input id="browser-url" readonly aria-label="游戏链接"><div><button id="copy-browser-url" type="button">复制游戏链接</button><a id="open-chrome" hidden>用 Chrome 打开</a><button id="retry-browser" type="button">重新尝试</button></div><p id="compatibility-status" role="status"></p><p class="note">切换浏览器不会带走当前浏览器的本地存档；已有进度请从原浏览器导出记忆卡。</p></div><p class="note">游戏自动启动。首次操作按键会开启声音。</p></div></div>
 <button id="exit-fullscreen" type="button" hidden>退出全屏</button>
 <dialog id="settings-dialog" aria-labelledby="settings-title"><div class="settings-heading"><h2 id="settings-title">设置与调试</h2><button id="close-settings" type="button">返回游戏</button></div>
 <button id="request-fullscreen" type="button">系统全屏</button><section class="input-settings"><label>控制方式 <select id="control-mode"><option value="auto">自动适配</option><option value="pc">PC 键盘</option><option value="touch">手机触控</option></select></label><label><input id="show-touch-controls" type="checkbox">显示手机控制按钮</label><label>按钮不透明度 <input id="pad-opacity" type="range" min="20" max="85" value="45"><output id="pad-opacity-value">45%</output></label><label>按钮大小 <input id="pad-size" type="range" min="85" max="115" value="100"><output id="pad-size-value">100%</output></label><p class="note">键盘始终可用：方向键/WASD 移动，左 Shift 确认，E 返回，Enter 菜单。</p></section>

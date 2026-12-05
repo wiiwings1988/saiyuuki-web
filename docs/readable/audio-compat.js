@@ -1,0 +1,6 @@
+// Bounded PCM messages: no shared buffers, no cross-origin isolation required.
+class PCM extends AudioWorkletProcessor{
+ constructor(){super();this.queue=[];this.offset=0;this.pending=0;this.frames=0;this.silent=0;this.squares=0;this.elapsed=0;this.queueElapsed=0;this.paused=true;this.port.onmessage=({data})=>{this.paused=data.paused;if(this.paused){this.queue=[];this.offset=this.pending=0;return;}const pcm=new Int16Array(data.pcm);if(this.pending>sampleRate*.25){this.queue=[];this.offset=this.pending=0;}if(pcm.length){this.queue.push(pcm);this.pending+=pcm.length/2;}};}
+ process(_,[out]){const l=out[0],r=out[1]??l;let n=0;while(!this.paused&&n<l.length&&this.queue.length){const pcm=this.queue[0];l[n]=pcm[this.offset++]/32768;r[n]=pcm[this.offset++]/32768;this.squares+=l[n]*l[n]+r[n]*r[n];n++;this.pending--;if(this.offset>=pcm.length){this.queue.shift();this.offset=0;}}l.fill(0,n);r.fill(0,n);this.queueElapsed+=l.length;if(this.queueElapsed>=2048){this.queueElapsed=0;this.port.postMessage({queued:this.pending});}this.frames+=n;this.silent+=this.paused?0:l.length-n;this.elapsed+=l.length;if(this.elapsed>=sampleRate){this.port.postMessage({frames:this.frames,rms:this.frames?Math.sqrt(this.squares/(2*this.frames)):0,silent:this.silent});this.frames=this.silent=this.squares=this.elapsed=0;}return true;}
+}
+registerProcessor('pcm',PCM);

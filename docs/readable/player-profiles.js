@@ -1,3 +1,4 @@
+import {useDatabase,readLocal,writeLocal,localMutex,localID} from "./local-storage.js?v=game-view-6";
 // Local identities only. Player 1 keeps the original data directory unchanged.
 const UUID=/^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/;
 export function validateProfiles(value){
@@ -7,18 +8,18 @@ export function validateProfiles(value){
  return value;
 }
 async function registry(edit){
- if(!navigator.locks)throw new Error('此浏览器不支持安全管理本地玩家。');
- return navigator.locks.request('saiyuuki-player-registry',async()=>{
-  const dir=await (await navigator.storage.getDirectory()).getDirectoryHandle('saiyuuki-players',{create:true});let data;
-  try{data=validateProfiles(JSON.parse(await (await (await dir.getFileHandle('players.json')).getFile()).text()));}
-  catch(e){if(e.name!=='NotFoundError')throw e;const id=crypto.randomUUID();data={version:1,active:id,players:[{id,name:'玩家 1',directory:'data'}]};}
+ return localMutex('saiyuuki-player-registry',async()=>{
+  const fallback=useDatabase(),dir=fallback?null:await (await navigator.storage.getDirectory()).getDirectoryHandle('saiyuuki-players',{create:true});let data;
+  try{const text=fallback?await readLocal('players.json'):await (await (await dir.getFileHandle('players.json')).getFile()).text();if(text===null)throw new DOMException('Missing','NotFoundError');data=validateProfiles(JSON.parse(text));}
+  catch(e){if(e.name!=='NotFoundError')throw e;const id=localID();data={version:1,active:id,players:[{id,name:'玩家 1',directory:'data'}]};}
   if(edit)await edit(data);validateProfiles(data);
+  if(fallback){await writeLocal([['players.json',JSON.stringify(data)]],[],null);return data;}
   const file=await (await dir.getFileHandle('players.json',{create:true})).createWritable();
   try{await file.write(JSON.stringify(data));await file.close();}catch(e){await file.abort().catch(()=>{});throw e;}
   return data;
  });
 }
 export const loadProfiles=()=>registry();
-export const createPlayer=()=>registry(data=>{const id=crypto.randomUUID();data.players.push({id,name:`玩家 ${data.players.length+1}`,directory:`saiyuuki-player-${id}`});data.active=id;});
+export const createPlayer=()=>registry(data=>{const id=localID();data.players.push({id,name:`玩家 ${data.players.length+1}`,directory:`saiyuuki-player-${id}`});data.active=id;});
 export const selectPlayer=id=>registry(data=>{if(!data.players.some(p=>p.id===id))throw new Error('找不到此玩家。');data.active=id;});
 export const renamePlayer=(id,name)=>registry(data=>{name=name.trim();if(!name||name.length>32)throw new Error('玩家名称请填写 1–32 个字符。');const p=data.players.find(p=>p.id===id);if(!p)throw new Error('找不到此玩家。');p.name=name;});

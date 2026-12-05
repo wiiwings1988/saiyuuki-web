@@ -1,0 +1,19 @@
+# Example standalone virtual server. Put behind the hosting provider's HTTPS proxy.
+# Copy the CONTENTS of docs/ to /srv/saiyuuki-web/. Do not replace an existing server config.
+server {
+    listen 8080;
+    server_name _;
+    root /srv/saiyuuki-web;
+    index index.html;
+    include /etc/nginx/mime.types;
+    default_type application/octet-stream;
+    gzip on;
+    gzip_comp_level 4;
+    gzip_min_length 1024;
+    gzip_types application/octet-stream application/wasm application/json text/javascript application/javascript;
+    add_header Cross-Origin-Opener-Policy same-origin always;
+    add_header Cross-Origin-Embedder-Policy require-corp always;
+    add_header Cross-Origin-Resource-Policy same-origin always;
+    add_header Cache-Control "no-cache" always;
+    location / { try_files $uri $uri/ =404; }
+}

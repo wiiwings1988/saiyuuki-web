@@ -1,4 +1,5 @@
-import { loadProfiles, createPlayer, selectPlayer, renamePlayer } from "./player-profiles.js?v=game-view-5";
+import {getStorageLease,useDatabase} from "./local-storage.js?v=game-view-6";
+import { loadProfiles, createPlayer, selectPlayer, renamePlayer } from "./player-profiles.js?v=game-view-6";
 // The play page: picks the disc, makes the shared buffers (web/layout.js),
 // runs play-worker.js, and on the main thread draws frames (web/present.js),
 // plays the audio ring (web/audio.js) and feeds the keyboard and gamepads
@@ -61,10 +62,10 @@ import { loadProfiles, createPlayer, selectPlayer, renamePlayer } from "./player
 // the file as it was shown, gzipped, for the player to drag in; a
 // maintainer's game-data label then has .github/workflows/game-data.yml
 // check it (tools/gamedata) and open a pull request adding it under games/.
-import { CARD_NAMES, setCardDirectory, acquireCardLock, readCard, replaceCard, readPreviousCard } from "./card-store.js?v=game-view-5";
-import { setupTouchLayout, installMobileViewport } from "./mobile-controls.js?v=game-view-5";
-import { mountGameShell } from "./game-shell.js?v=game-view-5";
-import { validateDiscManifest } from "./chunked-disc.js";
+import { CARD_NAMES, setCardDirectory, acquireCardLock, readCard, replaceCard, readPreviousCard } from "./card-store.js?v=game-view-6";
+import { setupTouchLayout, installMobileViewport } from "./mobile-controls.js?v=game-view-6";
+import { mountGameShell } from "./game-shell.js?v=game-view-6";
+import { validateDiscManifest } from "./chunked-disc.js?v=game-view-6";
 import { makeControls, wirePad } from "./web-controls.js";
 import { SCANCODE_OF_CODE } from "./keys.js";
 import { LEARN_OUT, learnArgs, learnDeliver, learnSeed, VU_OUT, vuArgs, vuSeed } from "./learn.js";
@@ -76,6 +77,8 @@ import { forget, storedNames } from "./readers.js";
 const $ = (id) => document.getElementById(id);
 const params = new URLSearchParams(location.search);
 const test = params.get("test") === "1";
+let compatibility=params.get("compat")==="1";
+let compatFramePending=false,compatAudioNode=null,compatAudioPending=[],compatAudioQueued=0;
 const errors = [];
 const violation = (e) => errors.push(`csp: ${e.effectiveDirective} blocked ${e.blockedURI || "inline"}`);
 document.addEventListener("securitypolicyviolation", violation);
@@ -101,6 +104,8 @@ function scrollLog() {
 // the headers. Resolves to whether the page is isolated and has
 // SharedArrayBuffer.
 async function isolate() {
+    if(compatibility)return true;
+    if(!crossOriginIsolated && /MicroMessenger|QQ\//i.test(navigator.userAgent)){compatibility=true;return true;}
     const retryURL=new URL(location.href),retried=retryURL.searchParams.has('coi_retry');
     if(crossOriginIsolated && typeof SharedArrayBuffer==='function'){
         retryURL.searchParams.delete('coi_retry');window.history.replaceState(null,'',retryURL);
@@ -108,7 +113,7 @@ async function isolate() {
         return true;
     }
     if(!isSecureContext)return refuse('请使用 HTTPS 链接打开游戏。');
-    if(crossOriginIsolated)return refuse('当前浏览器未提供游戏需要的共享内存能力。');
+    if(crossOriginIsolated){compatibility=true;return true;}
     if(navigator.serviceWorker && !retried){
         try{
             $("launch-message").textContent='正在准备浏览器兼容环境…';
@@ -124,7 +129,7 @@ async function isolate() {
             return new Promise(()=>{});
         }catch(e){errors.push(`service worker: ${e.message}`);}
     }
-    return refuse('当前浏览器未能开启游戏需要的共享内存环境。');
+    compatibility=true;return true;
 }
 function refuse(why) {
     document.querySelector('.stage').classList.add('compatibility-blocked');
@@ -152,9 +157,9 @@ let tickAt = null; // CONTROL.TICK_AT
 
 function makeShared() {
 	shared = {
-		control: new SharedArrayBuffer(CONTROL.SIZE),
-		audio: new SharedArrayBuffer(AUDIO.SIZE),
-		present: new SharedArrayBuffer(PRESENT.SIZE),
+		control: new (compatibility?ArrayBuffer:SharedArrayBuffer)(CONTROL.SIZE),
+		audio: new (compatibility?ArrayBuffer:SharedArrayBuffer)(AUDIO.SIZE),
+		present: new (compatibility?ArrayBuffer:SharedArrayBuffer)(PRESENT.SIZE),
 	};
 	ctl = new Int32Array(shared.control);
 	ctlView = new DataView(shared.control);
@@ -333,7 +338,7 @@ function playStored(name) {
 	const show = () => ($("convert-text").textContent =
 		`Converting ${name} to native code (${Math.round((performance.now() - t0) / 1000)} s)${last ? `: ${last}` : ""}`);
 	const timer = setInterval(show, 1000);
-	const conv = new Worker("play-worker.js?v=game-view-5", { type: "module" });
+	const conv = new Worker("play-worker.js?v=game-view-6", { type: "module" });
 	let over = false;
 	const finish = (note) => {
 		if (over) return;
@@ -525,22 +530,23 @@ const audioStats = { frames: 0, rms: 0, reports: 0, silent: 0 };
 
 async function startAudio(rate) {
 	try {
-		audioContext?.close();
-		audioContext = new AudioContext({ sampleRate: rate, latencyHint: "interactive" });
-		await audioContext.audioWorklet.addModule("audio.js");
-		const node = new AudioWorkletNode(audioContext, "ring", {
+		if(!audioContext || audioContext.state==='closed' || audioContext.sampleRate!==rate){audioContext?.close();audioContext = new AudioContext({ sampleRate: rate, latencyHint: "interactive" });}
+		await audioContext.audioWorklet.addModule(compatibility?"audio-compat.js?v=game-view-6":"audio.js");
+		const node = new AudioWorkletNode(audioContext, compatibility?"pcm":"ring", {
 			numberOfInputs: 0,
 			outputChannelCount: [2],
-			processorOptions: { audio: shared.audio },
+			processorOptions: compatibility?{}:{ audio: shared.audio },
 		});
 		node.port.onmessage = ({ data }) => {
+            if(data.queued!==undefined){compatAudioQueued=data.queued;return;}
 			audioStats.frames += data.frames;
 			audioStats.rms = Math.max(audioStats.rms, data.rms);
 			audioStats.reports++;
 			audioStats.silent += data.silent;
 		};
 		node.connect(audioContext.destination);
-		audioContext.onstatechange=()=>{if($("sound"))$("sound").textContent=audioMuted?'开启声音':audioContext.state==='running'?'静音':'声音待解锁';};
+        if(compatibility){compatAudioNode=node;for(const chunk of compatAudioPending)node.port.postMessage(chunk,[chunk.pcm]);compatAudioPending=[];}
+		const currentAudio=audioContext;audioContext.onstatechange=()=>{if(audioContext!==currentAudio)return;if($("sound"))$("sound").textContent=audioMuted?'开启声音':currentAudio.state==='running'?'静音':'声音待解锁';};
         audioContext.onstatechange();
         if(!audioMuted)audioContext.resume().catch(e=>log(`audio: ${e.message}\n`));
 	} catch (e) {
@@ -591,6 +597,16 @@ function updatePersistenceStatus() {
 }
 let latestGameState = null;
 function onMessage({ data }) {
+    if(data.loading){if(firstPresentMs===null){const p=data.loading,mb=n=>(n/1048576).toFixed(1)+' MB';const message=p.label+(p.received?'：'+mb(p.received)+(p.total?' / '+mb(p.total):''):'');$("launch-message").textContent=message;$("local-status").textContent=message;}return;}
+
+    if(data.compatFrame){
+        const P=new Int32Array(shared.present,0,PRESENT.SLOTS/4);
+        new Uint8Array(shared.present,PRESENT.SLOTS,data.compatFrame.byteLength).set(new Uint8Array(data.compatFrame));
+        P[PRESENT.LATEST_WORD]=0;P[PRESENT.FRAMES_WORD]=data.frames;ctl[CONTROL.RING_READ_WORD]=data.read;compatFramePending=true;
+        const chunk={pcm:data.pcm,paused:data.paused};
+        if(compatAudioNode)compatAudioNode.port.postMessage(chunk,[chunk.pcm]);else{compatAudioPending.push(chunk);if(compatAudioPending.length>8)compatAudioPending.shift();}
+        return;
+    }
     if(data.localization){
         const c=data.localization;
         $("translation-status").textContent=c.complete?'简体汉化初版 · 译文校订中':`汉化制作中：已接入 ${c.translatedStrings} / ${c.catalogStrings} 条提取文本；未译部分仍显示原文。`;
@@ -655,7 +671,7 @@ function onMessage({ data }) {
 	}
 	if (data.error !== undefined) {
 		errors.push(data.error);
-        if(firstPresentMs===null&&$("launch-message")){$("launch-panel").hidden=false;$("launch-message").textContent='加载失败：'+String(data.error).split('\n')[0];}
+        if(firstPresentMs===null&&$("launch-message")){$("launch-panel").hidden=false;$("launch-message").textContent='加载失败：'+String(data.error).split('\n')[0];$("retry-load").hidden=false;}
 		log(`\n${data.error}\n`);
 		done = { code: -1, ...data.times };
 		endedAt = performance.now();
@@ -879,7 +895,7 @@ function tick() {
 	}
 	if (worker && firstPresentMs === null && Atomics.load(new Int32Array(shared.present, 0, 4), PRESENT.FRAMES_WORD) > 0) {
         firstPresentMs = Math.round(now - startedAt);
-        if($("launch-message")){$("launch-panel").hidden=true;$("local-status").textContent='游戏运行中，可在顶部设置切换操作方式。';}
+        if($("launch-message")){$("launch-panel").hidden=true;$("local-status").textContent=compatibility?'兼容模式运行中，可在顶部设置切换操作方式。':'游戏运行中，可在顶部设置切换操作方式。';}
     }
 	if (worker && done === null) record(now);
 	if (present) {
@@ -893,12 +909,15 @@ function tick() {
 		}
 	}
 	pollPads();
+    if(compatibility&&worker&&done===null)worker.postMessage({compatTick:{tick:ctl[CONTROL.TICK_WORD],at:tickAt[0].toString(),audioQueued:compatAudioQueued}});
+    if(compatFramePending&&worker){compatFramePending=false;worker.postMessage({compatInput:shared.control.slice(0)});}
 	scrollLog();
 	requestAnimationFrame(tick);
 }
 
 // msg: {wasm, args} plus {files} or {urls}, and in test mode {env, test}.
 function start(msg) {
+    if(compatibility)msg={...msg,wasm:"play-compat.wasm",compatibility:true};
 	if (netRoom !== null) {
 		msg = { ...msg, env: { ...msg.env } };
 		msg.net = startNet(msg.env);
@@ -911,13 +930,13 @@ function start(msg) {
     present.setDisplayFilter(displayFilter);
     present.setDisplayScale(displayScale);
 	canvas.focus();
-	worker = new Worker("play-worker.js", { type: "module" });
+	worker = new Worker("play-worker.js?v=game-view-6", { type: "module" });
 	worker.onmessage = onMessage;
 	worker.onerror = (e) => onMessage({ data: { error: e.message || "worker failed to load" } });
 	startedAt = performance.now();
 	Object.assign(sample, { at: startedAt, frames: 0, ticks: 0, silent: audioStats.silent });
 	$("report").disabled = false;
-	worker.postMessage({ ...msg, ...shared });
+	worker.postMessage({ ...msg, ...shared,storageLease:getStorageLease(),storageDatabase:useDatabase() });
 	for (const b of $("stored").querySelectorAll("button")) b.disabled = true;
 }
 
@@ -1138,7 +1157,7 @@ async function prepareVerifiedRun() {
         $("player-select").value=activePlayer.id;$("player-name").value=activePlayer.name;
         $("player-current").textContent=activePlayer.name;$("player-status").textContent='已自动识别本地玩家。游戏运行时，请先保存记忆卡并退出，再切换玩家。';
     }catch(e){status.textContent='无法读取本地玩家：'+e.message;$("launch-message").textContent=status.textContent;return;}
-    const playerAction=async action=>{if(verifiedRunning)return;let unlock;try{unlock=await acquireCardLock();await action();location.reload();}catch(e){$("player-status").textContent=e.message;$("player-select").value=activePlayer.id;}finally{unlock?.();}};
+    const playerAction=async action=>{if(verifiedRunning)return;let unlock;try{unlock=await acquireCardLock();await action();await unlock?.();unlock=null;location.reload();}catch(e){$("player-status").textContent=e.message;$("player-select").value=activePlayer.id;}finally{unlock?.();}};
     $("player-new").onclick=()=>playerAction(()=>createPlayer());
     $("player-select").onchange=()=>playerAction(()=>selectPlayer($("player-select").value));
     $("player-rename").onclick=()=>playerAction(()=>renamePlayer(activePlayer.id,$("player-name").value));
@@ -1264,8 +1283,8 @@ async function prepareVerifiedRun() {
 			$("launch-panel").hidden = false;
             launchMessage.textContent="正在载入游戏资源，请稍候…";
             status.textContent="正在载入游戏资源…";
-			if (typeof navigator.storage?.getDirectory !== "function") throw new Error("此浏览器不支持本地存档，请使用支持 OPFS 的浏览器");
-            await navigator.storage.getDirectory();
+			if(typeof navigator.storage?.getDirectory === "function")await navigator.storage.getDirectory();
+            else if(typeof indexedDB === "undefined")throw new Error("此浏览器不支持本地存档，请更换浏览器。");
             releaseCardLock = await acquireCardLock();
             verifiedRunning = true;
             $("reload-game").disabled=true;
@@ -1290,7 +1309,7 @@ async function prepareVerifiedRun() {
         status.textContent='检查在线游戏资源…';
         try{
             const url=new URL('disc/manifest.json',location.href);
-            const response=await fetch(url,{cache:'no-store'});
+            const abort=new AbortController(),timer=setTimeout(()=>abort.abort(),30000);let response;try{response=await fetch(url,{cache:'no-store',signal:abort.signal});}finally{clearTimeout(timer);}
             if(response.ok){
                 onlineDisc=validateDiscManifest(await response.json(),url);
                 $("local-disc-panel").hidden=true;button.disabled=false;
@@ -1300,17 +1319,18 @@ async function prepareVerifiedRun() {
                 launchMessage.textContent='在线资源尚未发布。请打开“设置”选择本地镜像。';
                 status.textContent='可在设置中选择本地镜像';
             }else throw new Error(`HTTP ${response.status}`);
-        }catch(e){launchMessage.textContent=`在线资源暂不可用：${e.message}。可在设置中选择本地镜像。`;status.textContent='在线资源加载失败，可使用本地镜像';}
+        }catch(e){launchMessage.textContent=`在线资源暂不可用：${e.message}。可在设置中选择本地镜像。`;status.textContent='在线资源加载失败，可重试或使用本地镜像';$("retry-load").hidden=false;}
     }else{button.click();}
 }
 
 async function main() {
     installMobileViewport(document.querySelector(".stage"));
-    const unlockSound=e=>{if(e.target.closest?.("#sound")||audioMuted||!audioContext)return;audioContext.resume().catch(()=>{});};
+    $("retry-load").onclick=()=>location.reload();
+    const unlockSound=e=>{if(e.target.closest?.("#sound")||audioMuted||done!==null)return;try{if(!audioContext)audioContext=new AudioContext({sampleRate:44100,latencyHint:"interactive"});audioContext.resume().catch(()=>{});}catch{}};
     document.addEventListener("pointerdown",unlockSound,{capture:true,passive:true});
     document.addEventListener("pointerup",unlockSound,{capture:true,passive:true});
     document.addEventListener("keydown",unlockSound,{capture:true});
-    appShell=mountGameShell({onRelease:()=>releaseShellControls(),onFocus:()=>$("screen").focus({preventScroll:true}),diagnostics:()=>({origin:location.origin,secure:isSecureContext,crossOriginIsolated,frame:latestGameState?.frame??null,controlMode:document.body.dataset.controlMode,touchButtonsVisible:!document.querySelector('.web-pad').hidden,audio:audioContext?.state??'not-started',running:!!worker&&done===null,persistence:persistenceState,errors:errors.slice(-8)})});
+    appShell=mountGameShell({onRelease:()=>releaseShellControls(),onFocus:()=>$("screen").focus({preventScroll:true}),diagnostics:()=>({runtimeMode:compatibility?"兼容模式（无共享内存）":"高性能模式",origin:location.origin,secure:isSecureContext,crossOriginIsolated,frame:latestGameState?.frame??null,controlMode:document.body.dataset.controlMode,touchButtonsVisible:!document.querySelector('.web-pad').hidden,audio:audioContext?.state??'not-started',running:!!worker&&done===null,persistence:persistenceState,errors:errors.slice(-8)})});
 	fetch("commit.txt").then((r) => (r.ok ? r.text() : "?")).then((t) => {
 		$("sha").textContent = t.trim();
 		commit = /^[0-9a-f]{40}$/.test(t.trim()) ? t.trim() : null;
