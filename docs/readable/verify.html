@@ -3,18 +3,18 @@
 <head>
 <meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <title>西游记 · Web 增强版</title>
-<link rel="stylesheet" href="verify.css?v=game-view-2">
-<script type="module" src="play.js?v=game-view-2"></script>
+<link rel="stylesheet" href="verify.css?v=game-view-3">
+<script type="module" src="play.js?v=game-view-3"></script>
 </head>
 <body>
 <main id="local-verify">
 <section class="stage game-view" aria-label="游戏画面">
 <header class="game-topbar"><strong>西游记</strong><span id="top-status" role="status">准备游戏…</span><button id="sound" type="button">开启声音</button><button id="fullscreen" type="button">系统全屏</button><button id="open-settings" type="button" aria-haspopup="dialog" aria-expanded="false">设置</button></header>
 <canvas id="screen" tabindex="0" aria-label="游戏画面，点击后可操作键盘"></canvas>
-<div id="launch-panel"><div><p id="launch-message">准备游戏…</p><button id="start" type="button" disabled>开始游戏</button><p id="isolation" hidden></p><p class="note">声音需要点一下画面或“开启声音”。</p></div></div>
+<div id="launch-panel"><div><p id="launch-message">准备游戏…</p><button id="start" type="button" disabled>开始游戏</button><p id="isolation" hidden></p><p class="note">游戏自动启动。首次操作按键会开启声音。</p></div></div>
 <button id="exit-fullscreen" type="button" hidden>退出全屏</button>
 <dialog id="settings-dialog" aria-labelledby="settings-title"><div class="settings-heading"><h2 id="settings-title">设置与调试</h2><button id="close-settings" type="button">返回游戏</button></div>
-<button id="request-fullscreen" type="button">系统全屏</button><section class="input-settings"><label>控制方式 <select id="control-mode"><option value="auto">自动适配</option><option value="pc">PC 键盘</option><option value="touch">手机触控</option></select></label><label><input id="show-touch-controls" type="checkbox">显示手机控制按钮</label><p class="note">键盘始终可用：方向键/WASD 移动，左 Shift 确认，E 返回，Enter 菜单。</p></section>
+<button id="request-fullscreen" type="button">系统全屏</button><section class="input-settings"><label>控制方式 <select id="control-mode"><option value="auto">自动适配</option><option value="pc">PC 键盘</option><option value="touch">手机触控</option></select></label><label><input id="show-touch-controls" type="checkbox">显示手机控制按钮</label><label>按钮不透明度 <input id="pad-opacity" type="range" min="20" max="85" value="45"><output id="pad-opacity-value">45%</output></label><label>按钮大小 <input id="pad-size" type="range" min="85" max="115" value="100"><output id="pad-size-value">100%</output></label><p class="note">键盘始终可用：方向键/WASD 移动，左 Shift 确认，E 返回，Enter 菜单。</p></section>
 <header><div><p>光荣 · 日版 Rev 1</p><h1>西游记</h1></div><p class="badge">原版美术 · 网页增强</p></header>
 <div class="language-tools"><label>游戏语言 <select id="game-language"><option value="zh-Hans">简体中文</option><option value="ja">日文原版</option></select></label><span id="translation-status" role="status"></span><p class="note">语言选择在下次启动时生效；请先保存并退出，再重新打开游戏。</p></div>
 <section id="local-disc-panel" hidden aria-label="本地游戏镜像"><label for="local-disc">选择本地游戏镜像</label><input id="local-disc" type="file" accept=".bin,.img"><p class="note">选择已解压的日版 Rev 1 .bin 文件。游戏镜像仅在设备上读取，不会上传。每次打开网页需重新选择；存档会保留在当前浏览器。</p><p id="disc-status" role="status"></p></section>
@@ -34,8 +34,9 @@
 </dialog></section>
 <div id="pad-home" hidden><nav class="web-pad" aria-label="游戏操作"><div class="touch-pad-heading"><span>触控手柄</span><button id="touch-game-view" type="button">系统全屏</button></div><div class="pad-main"><div class="direction-pad" aria-label="方向">
 <button data-game-key="ArrowUp" class="pad-up" aria-label="向上">↑</button><button data-game-key="ArrowLeft" class="pad-left" aria-label="向左">←</button><span class="pad-center" aria-hidden="true">✦</span><button data-game-key="ArrowRight" class="pad-right" aria-label="向右">→</button><button data-game-key="ArrowDown" class="pad-down" aria-label="向下">↓</button>
-</div><div class="action-pad"><button data-game-key="ShiftLeft" class="primary-action">确认 <small>○</small></button><button data-game-key="KeyE">返回 <small>×</small></button><button data-game-key="Enter">菜单 <small>START</small></button></div></div>
-<details class="extra-pad"><summary>镜头与更多按键</summary><div class="extra-buttons"><button data-game-key="WheelUp">L1 左旋</button><button data-game-key="WheelDown">R1 右旋</button><button data-game-key="KeyQ">L2</button><button data-game-key="KeyR">R2</button><button data-game-key="Space">△ 情报</button><button data-game-key="Tab">□</button><button data-game-key="Backspace">SELECT</button></div></details>
+</div><div class="action-pad" aria-label="动作键"><button data-game-key="Space" class="pad-triangle" aria-label="三角：情报">△</button><button data-game-key="ShiftLeft" class="pad-circle" aria-label="圆圈：确认">○</button><button data-game-key="KeyE" class="pad-cross" aria-label="叉：返回">×</button><button data-game-key="Tab" class="pad-square" aria-label="方块">□</button></div></div>
+<div class="shoulder-pad"><div><button data-game-key="KeyQ">L2</button><button data-game-key="WheelUp" aria-label="L1 左旋">L1</button></div><div><button data-game-key="WheelDown" aria-label="R1 右旋">R1</button><button data-game-key="KeyR">R2</button></div></div>
+<div class="system-pad"><button data-game-key="Backspace">SELECT</button><button data-game-key="Enter">START</button></div>
 </nav></div>
 <p id="local-status" hidden>准备游戏…</p>
 <div hidden><ul id="stored"></ul><button id="report" disabled>报告</button><button id="send" disabled>数据</button></div>

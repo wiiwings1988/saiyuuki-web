@@ -5,46 +5,6 @@
 
 .language-tools{display:flex;flex-wrap:wrap;gap:8px 18px;align-items:center;margin:0 0 14px;font-size:14px}.language-tools label{white-space:nowrap}#translation-status{color:var(--muted);font-size:12px}
 
-/* Touch controller: stays reachable even when dialogue/settings make the page long. */
-.touch-pad-heading{display:none}
-.touch-controls{padding-bottom:calc(var(--touch-pad-height,240px) + 16px)}
-.touch-controls .web-pad{position:fixed;z-index:20;left:0;right:0;bottom:0;width:100%;border-radius:14px 14px 0 0;border-bottom:0;padding:6px max(12px,env(safe-area-inset-right)) max(8px,env(safe-area-inset-bottom)) max(12px,env(safe-area-inset-left));background:#201b15;box-shadow:0 -6px 24px #0006;overscroll-behavior:contain;max-height:60vh;overflow:auto;-webkit-touch-callout:none}
-.touch-controls .touch-pad-heading{display:flex;justify-content:space-between;align-items:center;max-width:440px;margin:0 auto 4px;color:var(--muted);font-size:12px}
-.touch-controls #touch-game-view{font-size:12px;min-height:32px;padding:3px 10px}
-.touch-controls .pad-main{display:grid;grid-template-columns:146px minmax(0,1fr);gap:18px;max-width:440px;margin:auto}
-.touch-controls .direction-pad{display:grid;grid-template-columns:repeat(3,46px);grid-template-rows:repeat(3,44px);gap:4px}
-.touch-controls .direction-pad button{width:46px;min-height:44px}
-.touch-controls .pad-center{display:grid}
-.touch-controls .action-pad{display:grid;grid-template-columns:1fr;gap:6px}
-.touch-controls .action-pad button{min-height:44px;font-size:16px}
-.touch-controls .extra-pad{max-width:440px;margin:6px auto 0;padding-top:3px}
-.touch-controls .extra-pad summary{font-size:12px}
-.touch-controls .extra-buttons{grid-template-columns:repeat(4,minmax(0,1fr))}
-.touch-controls .extra-buttons button:last-child{grid-column:auto}
-.touch-controls #pad-home{min-height:0}
-.game-view-active{overflow:hidden;padding-bottom:0!important}
-.stage.game-view{position:fixed;z-index:50;inset:0;width:100%;height:100vh;height:100dvh;border:0;border-radius:0;background:#000;display:grid;grid-template-rows:minmax(0,1fr) auto}
-.stage.game-view canvas{width:100%;height:100%;min-height:0;aspect-ratio:auto}
-.stage.game-view #exit-fullscreen{display:block;top:max(8px,env(safe-area-inset-top));right:max(8px,env(safe-area-inset-right));font-size:12px;min-height:38px;padding:6px 10px}
-.stage.game-view .web-pad{position:relative;inset:auto;z-index:2;width:min(800px,100%);margin:0 auto;border-radius:0;max-height:55vh;box-shadow:none}
-.stage.game-view .touch-pad-heading{display:none}
-.stage.game-view #launch-panel{bottom:var(--touch-pad-height,220px)}
-@media(orientation:landscape) and (max-height:600px){
- .touch-controls .stage.game-view{display:flex;align-items:center;justify-content:center}
- .touch-controls .stage.game-view canvas{width:calc(100% - 320px - env(safe-area-inset-left) - env(safe-area-inset-right));height:100%;flex:none}
- .touch-controls .stage.game-view .web-pad{position:absolute;inset:0;width:100%;max-height:none;background:transparent;border:0;padding:0;overflow:visible;pointer-events:none}
- .touch-controls .stage.game-view .pad-main{display:contents}
- .touch-controls .stage.game-view .direction-pad{position:absolute;left:max(8px,env(safe-area-inset-left));top:50%;transform:translateY(-50%);pointer-events:auto}
- .touch-controls .stage.game-view .action-pad{position:absolute;right:max(8px,env(safe-area-inset-right));top:50%;transform:translateY(-50%);width:140px;pointer-events:auto}
- .touch-controls .stage.game-view .extra-pad{position:absolute;bottom:max(4px,env(safe-area-inset-bottom));left:50%;transform:translateX(-50%);width:min(420px,calc(100% - 320px));margin:0;border:0;pointer-events:auto;background:#201b15ed;border-radius:8px;padding:2px 8px}
- .touch-controls .stage.game-view .extra-pad summary{text-align:center}
- .touch-controls .stage.game-view .extra-buttons{max-height:160px;overflow:auto;grid-template-columns:repeat(3,minmax(0,1fr))}
- .touch-controls .stage.game-view .action-pad small{display:inline}
- .touch-controls .stage.game-view #launch-panel{inset:0 160px}
-}
-
-@media(orientation:landscape) and (max-height:600px){.touch-controls .stage.game-view .extra-pad{left:max(8px,env(safe-area-inset-left));transform:none;width:144px}.touch-controls .stage.game-view .extra-pad[open]{left:50%;transform:translateX(-50%);width:min(420px,calc(100% - 320px))}}
-
 #local-disc-panel{border:1px solid var(--line);border-radius:10px;padding:12px 16px;margin-bottom:16px;background:#201b15}#local-disc-panel label{display:block;font-weight:650;margin-bottom:8px}#local-disc{font:inherit;width:100%;max-width:100%}#local-disc::file-selector-button{font:inherit;border:1px solid #796044;border-radius:6px;background:#30271d;color:#f5e4ce;padding:10px 12px;margin-right:10px;cursor:pointer}#disc-status{font-size:13px;margin:6px 0;color:var(--muted)}
 
 /* Game-first shell. The native browser fullscreen button is optional. */
@@ -56,11 +16,27 @@ html,body{width:100%;height:100%;margin:0;overflow:hidden}#local-verify{width:10
 .stage.game-view .web-pad{grid-area:3/1;position:relative;inset:auto;width:min(800px,100%);max-height:50vh;margin:0 auto;align-self:end;justify-self:center}.pad-hidden .stage.game-view{grid-template-rows:var(--bar-height) minmax(0,1fr)}.pad-hidden .stage.game-view #screen{width:100%!important}
 #settings-dialog{position:fixed;inset:0;width:min(760px,calc(100% - 24px));max-width:none;max-height:calc(100dvh - 24px);margin:auto;padding:20px;color:var(--fg,#f2eade);background:#201b15;border:1px solid #9b7850;border-radius:12px;overflow:auto;overscroll-behavior:contain;box-shadow:0 16px 60px #0009}#settings-dialog::backdrop{background:#000a}.settings-heading{display:flex;justify-content:space-between;gap:12px;align-items:center;position:sticky;top:-20px;padding:10px 0;background:#201b15;z-index:2}.settings-heading h2{margin:0;font-size:20px}.settings-heading button{white-space:nowrap}.input-settings{border-bottom:1px solid var(--line);padding-bottom:12px;margin-bottom:12px}.input-settings label{display:inline-flex;align-items:center;gap:8px;margin:6px 16px 6px 0}#settings-dialog header{display:none}#settings-dialog .preferences{grid-template-columns:1fr}#settings-dialog .session-tools{margin:12px 0}#settings-dialog #party-state{margin:12px 0}#settings-dialog pre{max-height:240px}#settings-dialog #debug-state{font-size:12px}#settings-dialog .language-tools{display:flex}#settings-dialog .note{line-height:1.6}
 @media(max-width:600px){.game-topbar{gap:6px;padding-left:8px;padding-right:8px}.game-topbar strong{font-size:15px}.game-topbar button{font-size:12px;padding:5px 8px}.game-topbar #fullscreen{display:none}#settings-dialog{padding:14px}.settings-heading{top:-14px}.settings-heading h2{font-size:18px}.game-topbar #top-status{font-size:11px}}
-@media(orientation:landscape) and (max-height:600px){
- .touch-controls:not(.pad-hidden) .stage.game-view #screen{width:calc(100% - 320px - env(safe-area-inset-left) - env(safe-area-inset-right));height:100%}
- .touch-controls .stage.game-view .web-pad{position:absolute;inset:var(--bar-height) 0 0;width:100%;height:auto;max-height:none;pointer-events:none;background:transparent;overflow:visible}
- .touch-controls .stage.game-view #launch-panel{position:relative;inset:auto;width:calc(100% - 320px);justify-self:center}
- .pad-hidden .stage.game-view #launch-panel{width:100%}
-}
 
 .game-topbar button{min-height:44px}
+
+/* Emulator controls overlay the full canvas without reserving layout space. */
+body .stage.game-view{grid-template-rows:var(--bar-height) minmax(0,1fr)}
+body .stage.game-view #screen{width:100%!important;height:100%}
+body .stage.game-view .web-pad{position:absolute;inset:var(--bar-height) 0 0;grid-area:auto;align-self:stretch;justify-self:stretch;width:100%;height:calc(100% - var(--bar-height));max-height:none;margin:0;padding:0;border:0;border-radius:0;background:transparent;box-shadow:none;overflow:visible;pointer-events:none;--key:clamp(36px,var(--pad-button,46px),calc((100vw - 48px)/6));--gap:4px}
+.stage.game-view .touch-pad-heading{display:none}
+.stage.game-view .pad-main{display:contents}
+body .stage.game-view .direction-pad,body .stage.game-view .action-pad{position:absolute;bottom:calc(64px + env(safe-area-inset-bottom));top:auto;transform:none;display:grid;grid-template-columns:repeat(3,var(--key));grid-template-rows:repeat(3,var(--key));gap:var(--gap);width:auto;margin:0;pointer-events:none}
+.stage.game-view .direction-pad{left:max(12px,env(safe-area-inset-left))}
+.stage.game-view .action-pad{right:max(12px,env(safe-area-inset-right));grid-template-areas:'. triangle .' 'square . circle' '. cross .'}
+.pad-triangle{grid-area:triangle}.pad-circle{grid-area:circle}.pad-cross{grid-area:cross}.pad-square{grid-area:square}
+body .stage.game-view .web-pad button{pointer-events:auto;width:var(--key);height:var(--key);min-height:0;padding:0;display:grid;place-items:center;border:1.5px solid #fff;border-radius:50%;background:rgb(30 35 42 / 45%);color:#fff;opacity:var(--pad-opacity,.45);font:600 28px/1 -apple-system,BlinkMacSystemFont,sans-serif;text-shadow:0 1px 3px #000;box-shadow:0 1px 4px #0005;touch-action:none;-webkit-touch-callout:none}
+body .stage.game-view .direction-pad button{border-radius:12px;font-size:24px}
+body .stage.game-view .pad-center{display:grid;color:#ffffff55;font-size:18px}
+body .stage.game-view .web-pad button:hover{background:rgb(30 35 42 / 45%)}
+body .stage.game-view .web-pad button[aria-pressed="true"]{opacity:1;background:#e9dfc7cc;color:#28251d;transform:scale(.94)}
+.stage.game-view .shoulder-pad{position:absolute;top:16px;left:max(12px,env(safe-area-inset-left));right:max(12px,env(safe-area-inset-right));display:flex;justify-content:space-between;pointer-events:none}
+.stage.game-view .shoulder-pad>div{display:flex;gap:8px}
+body .stage.game-view .shoulder-pad button{width:calc(var(--key) * 1.25);height:36px;border-radius:12px;font-size:15px}
+.stage.game-view .system-pad{position:absolute;bottom:max(16px,env(safe-area-inset-bottom));left:50%;transform:translateX(-50%);display:flex;gap:20px;pointer-events:none}
+body .stage.game-view .system-pad button{width:70px;height:32px;border-radius:16px;font-size:11px;letter-spacing:1px}
+@media(orientation:landscape){body .stage.game-view .direction-pad,body .stage.game-view .action-pad{bottom:calc(32px + env(safe-area-inset-bottom))}}

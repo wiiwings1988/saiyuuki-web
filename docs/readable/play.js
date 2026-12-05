@@ -61,8 +61,8 @@
 // maintainer's game-data label then has .github/workflows/game-data.yml
 // check it (tools/gamedata) and open a pull request adding it under games/.
 import { CARD_NAMES, acquireCardLock, readCard, replaceCard, readPreviousCard } from "./card-store.js";
-import { setupTouchLayout } from "./mobile-controls.js?v=game-view-2";
-import { mountGameShell } from "./game-shell.js?v=game-view-2";
+import { setupTouchLayout } from "./mobile-controls.js?v=game-view-3";
+import { mountGameShell } from "./game-shell.js?v=game-view-3";
 import { validateDiscManifest } from "./chunked-disc.js";
 import { makeControls, wirePad } from "./web-controls.js";
 import { SCANCODE_OF_CODE } from "./keys.js";
@@ -320,7 +320,7 @@ function playStored(name) {
 	const show = () => ($("convert-text").textContent =
 		`Converting ${name} to native code (${Math.round((performance.now() - t0) / 1000)} s)${last ? `: ${last}` : ""}`);
 	const timer = setInterval(show, 1000);
-	const conv = new Worker("play-worker.js?v=game-view-2", { type: "module" });
+	const conv = new Worker("play-worker.js?v=game-view-3", { type: "module" });
 	let over = false;
 	const finish = (note) => {
 		if (over) return;
