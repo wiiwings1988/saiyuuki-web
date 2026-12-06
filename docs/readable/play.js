@@ -1,5 +1,5 @@
-import {getStorageLease,useDatabase} from "./local-storage.js?v=game-view-6";
-import { loadProfiles, createPlayer, selectPlayer, renamePlayer } from "./player-profiles.js?v=game-view-6";
+import {getStorageLease,useDatabase} from "./local-storage.js?v=game-view-7";
+import { loadProfiles, createPlayer, selectPlayer, renamePlayer } from "./player-profiles.js?v=game-view-7";
 // The play page: picks the disc, makes the shared buffers (web/layout.js),
 // runs play-worker.js, and on the main thread draws frames (web/present.js),
 // plays the audio ring (web/audio.js) and feeds the keyboard and gamepads
@@ -62,10 +62,10 @@ import { loadProfiles, createPlayer, selectPlayer, renamePlayer } from "./player
 // the file as it was shown, gzipped, for the player to drag in; a
 // maintainer's game-data label then has .github/workflows/game-data.yml
 // check it (tools/gamedata) and open a pull request adding it under games/.
-import { CARD_NAMES, setCardDirectory, acquireCardLock, readCard, replaceCard, readPreviousCard } from "./card-store.js?v=game-view-6";
-import { setupTouchLayout, installMobileViewport } from "./mobile-controls.js?v=game-view-6";
-import { mountGameShell } from "./game-shell.js?v=game-view-6";
-import { validateDiscManifest } from "./chunked-disc.js?v=game-view-6";
+import { CARD_NAMES, setCardDirectory, acquireCardLock, readCard, replaceCard, readPreviousCard } from "./card-store.js?v=game-view-7";
+import { setupTouchLayout, installMobileViewport } from "./mobile-controls.js?v=game-view-7";
+import { mountGameShell } from "./game-shell.js?v=game-view-7";
+import { validateDiscManifest } from "./chunked-disc.js?v=game-view-7";
 import { makeControls, wirePad } from "./web-controls.js";
 import { SCANCODE_OF_CODE } from "./keys.js";
 import { LEARN_OUT, learnArgs, learnDeliver, learnSeed, VU_OUT, vuArgs, vuSeed } from "./learn.js";
@@ -78,7 +78,7 @@ const $ = (id) => document.getElementById(id);
 const params = new URLSearchParams(location.search);
 const test = params.get("test") === "1";
 let compatibility=params.get("compat")==="1";
-let compatFramePending=false,compatAudioNode=null,compatAudioPending=[],compatAudioQueued=0;
+let compatAudioNode=null,compatAudioPending=[],compatAudioQueued=0;
 const errors = [];
 const violation = (e) => errors.push(`csp: ${e.effectiveDirective} blocked ${e.blockedURI || "inline"}`);
 document.addEventListener("securitypolicyviolation", violation);
@@ -338,7 +338,7 @@ function playStored(name) {
 	const show = () => ($("convert-text").textContent =
 		`Converting ${name} to native code (${Math.round((performance.now() - t0) / 1000)} s)${last ? `: ${last}` : ""}`);
 	const timer = setInterval(show, 1000);
-	const conv = new Worker("play-worker.js?v=game-view-6", { type: "module" });
+	const conv = new Worker("play-worker.js?v=game-view-7", { type: "module" });
 	let over = false;
 	const finish = (note) => {
 		if (over) return;
@@ -531,7 +531,7 @@ const audioStats = { frames: 0, rms: 0, reports: 0, silent: 0 };
 async function startAudio(rate) {
 	try {
 		if(!audioContext || audioContext.state==='closed' || audioContext.sampleRate!==rate){audioContext?.close();audioContext = new AudioContext({ sampleRate: rate, latencyHint: "interactive" });}
-		await audioContext.audioWorklet.addModule(compatibility?"audio-compat.js?v=game-view-6":"audio.js");
+		await audioContext.audioWorklet.addModule(compatibility?"audio-compat.js?v=game-view-7":"audio.js");
 		const node = new AudioWorkletNode(audioContext, compatibility?"pcm":"ring", {
 			numberOfInputs: 0,
 			outputChannelCount: [2],
@@ -602,7 +602,10 @@ function onMessage({ data }) {
     if(data.compatFrame){
         const P=new Int32Array(shared.present,0,PRESENT.SLOTS/4);
         new Uint8Array(shared.present,PRESENT.SLOTS,data.compatFrame.byteLength).set(new Uint8Array(data.compatFrame));
-        P[PRESENT.LATEST_WORD]=0;P[PRESENT.FRAMES_WORD]=data.frames;ctl[CONTROL.RING_READ_WORD]=data.read;compatFramePending=true;
+        P[PRESENT.LATEST_WORD]=0;P[PRESENT.FRAMES_WORD]=data.frames;ctl[CONTROL.RING_READ_WORD]=data.read;
+        // Acknowledge receipt immediately; the core already paces itself.
+        // Waiting for the next display refresh adds a full extra frame on slow phones.
+        if(worker&&done===null)worker.postMessage({compatInput:shared.control.slice(0)});
         const chunk={pcm:data.pcm,paused:data.paused};
         if(compatAudioNode)compatAudioNode.port.postMessage(chunk,[chunk.pcm]);else{compatAudioPending.push(chunk);if(compatAudioPending.length>8)compatAudioPending.shift();}
         return;
@@ -910,7 +913,6 @@ function tick() {
 	}
 	pollPads();
     if(compatibility&&worker&&done===null)worker.postMessage({compatTick:{tick:ctl[CONTROL.TICK_WORD],at:tickAt[0].toString(),audioQueued:compatAudioQueued}});
-    if(compatFramePending&&worker){compatFramePending=false;worker.postMessage({compatInput:shared.control.slice(0)});}
 	scrollLog();
 	requestAnimationFrame(tick);
 }
@@ -930,7 +932,7 @@ function start(msg) {
     present.setDisplayFilter(displayFilter);
     present.setDisplayScale(displayScale);
 	canvas.focus();
-	worker = new Worker("play-worker.js?v=game-view-6", { type: "module" });
+	worker = new Worker("play-worker.js?v=game-view-7", { type: "module" });
 	worker.onmessage = onMessage;
 	worker.onerror = (e) => onMessage({ data: { error: e.message || "worker failed to load" } });
 	startedAt = performance.now();
@@ -1330,7 +1332,7 @@ async function main() {
     document.addEventListener("pointerdown",unlockSound,{capture:true,passive:true});
     document.addEventListener("pointerup",unlockSound,{capture:true,passive:true});
     document.addEventListener("keydown",unlockSound,{capture:true});
-    appShell=mountGameShell({onRelease:()=>releaseShellControls(),onFocus:()=>$("screen").focus({preventScroll:true}),diagnostics:()=>({runtimeMode:compatibility?"兼容模式（无共享内存）":"高性能模式",origin:location.origin,secure:isSecureContext,crossOriginIsolated,frame:latestGameState?.frame??null,controlMode:document.body.dataset.controlMode,touchButtonsVisible:!document.querySelector('.web-pad').hidden,audio:audioContext?.state??'not-started',running:!!worker&&done===null,persistence:persistenceState,errors:errors.slice(-8)})});
+    appShell=mountGameShell({onRelease:()=>releaseShellControls(),onFocus:()=>$("screen").focus({preventScroll:true}),diagnostics:()=>({recentFPS:history.at(-1)?.fps??null,runtimeMode:compatibility?"兼容模式（无共享内存）":"高性能模式",origin:location.origin,secure:isSecureContext,crossOriginIsolated,frame:latestGameState?.frame??null,controlMode:document.body.dataset.controlMode,touchButtonsVisible:!document.querySelector('.web-pad').hidden,audio:audioContext?.state??'not-started',running:!!worker&&done===null,persistence:persistenceState,errors:errors.slice(-8)})});
 	fetch("commit.txt").then((r) => (r.ok ? r.text() : "?")).then((t) => {
 		$("sha").textContent = t.trim();
 		commit = /^[0-9a-f]{40}$/.test(t.trim()) ? t.trim() : null;

@@ -1,4 +1,4 @@
-// Game-view release 6. Scope stays inside this game's directory.
+// Game-view release 7. Scope stays inside this game's directory.
 const SCOPE=new URL('./',self.location).pathname;
 const CACHE=`saiyuuki-disc-v1:${SCOPE}`;
 let manifestPromise=null;
