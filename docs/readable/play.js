@@ -1,4 +1,4 @@
-import {getStorageLease,useDatabase} from "./local-storage.js?v=game-view-7";
+import {getStorageLease,useDatabase} from "./local-storage.js?v=game-view-6";
 import { loadProfiles, createPlayer, selectPlayer, renamePlayer } from "./player-profiles.js?v=game-view-7";
 // The play page: picks the disc, makes the shared buffers (web/layout.js),
 // runs play-worker.js, and on the main thread draws frames (web/present.js),
